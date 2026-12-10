@@ -181,6 +181,15 @@ export function bundlePin(pins, platformArch) {
 const CHECK_COPY_MARKER = 'node_modules/.moonsage-prebuilt-key'
 
 /**
+ * 解包用系统自带的 bsdtar（认 tar.gz 和 zip）。Windows 上要写死 System32 那份：发布流程的 Git Bash 把 Git 带的
+ * GNU tar 排在前面，它把 D:\… 当成远程主机（tar: Cannot connect to D: resolve failed）。
+ */
+export function bsdtar(platform = process.platform, env = process.env) {
+  if (platform !== 'win32') return 'tar'
+  return path.win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+}
+
+/**
  * prebuild 一开头调（Z8j，复审低 b）：这个副本的预构建文件从此是自己 prebuild 的，删掉检查脚本的记号，
  * 它就不再照缓存换掉（换的话连 resources/moonsage 里的 moonsaged 包一起没了）。
  */
@@ -219,8 +228,7 @@ export async function resolveMoonsageBundle({
     requireSha256(fs.readFileSync(pkg), pin.sha256, path.basename(pkg))
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'moonsage-bundle-'))
   try {
-    // tar（bsdtar：macOS、Windows 自带的都是）认得 tar.gz 和 zip
-    execFileSync('tar', ['-xf', pkg, '-C', work])
+    execFileSync(bsdtar(), ['-xf', pkg, '-C', work])
     const top = fs.readdirSync(work)
     if (top.length !== 1) throw new Error('包里应该只有一个顶层目录')
     const dir = path.join(work, top[0])

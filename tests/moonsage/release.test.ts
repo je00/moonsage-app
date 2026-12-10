@@ -10,6 +10,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  bsdtar,
   MIHOMO,
   mihomoUrl,
   requireSha256,
@@ -193,6 +194,16 @@ describe('包里带的 moonsaged（A5）', () => {
     const dest = path.join(work, 'dest')
     return { tar, sumsSha, dest }
   }
+
+  // 首发 rc 的 Windows 构建红在这：Git Bash 里的 tar 是 GNU tar，把 D:\… 当远程主机
+  it('Windows 上解包用 System32 的 bsdtar，不用 PATH 里排前面的', () => {
+    expect(bsdtar('win32', { SystemRoot: 'C:\\WINDOWS' })).toBe(
+      'C:\\WINDOWS\\System32\\tar.exe',
+    )
+    expect(bsdtar('win32', {})).toBe('C:\\Windows\\System32\\tar.exe')
+    expect(bsdtar('darwin', {})).toBe('tar')
+    expect(bsdtar('linux', {})).toBe('tar')
+  })
 
   it('对得上才放进 resources/moonsage/', async () => {
     const p = pkg()
