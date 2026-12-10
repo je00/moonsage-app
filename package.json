@@ -1,6 +1,6 @@
 {
   "name": "moonsage-app",
-  "version": "0.7.0-rc.3",
+  "version": "0.7.0",
   "license": "GPL-3.0-only",
   "scripts": {
     "prepare": "husky || true",
