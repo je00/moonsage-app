@@ -353,6 +353,9 @@ impl CoreManager {
     }
 
     pub async fn start_core(&self) -> Result<()> {
+        // Sidecar startup publishes a TUN reconciliation that waits on this lock.
+        #[cfg(windows)]
+        let _config_write = Config::lock_config_write().await;
         if !self.try_start_config_update() {
             anyhow::bail!("configuration update is already running");
         }
@@ -417,6 +420,8 @@ impl CoreManager {
                 {
                     tracing::Span::current().record("tun_disabled", true);
                     Config::disable_tun_and_persist().await?;
+                    // MoonSage（109）：记下是这条路关的，特权服务回来以后自动配置开回来
+                    crate::moonsage::autocfg::note_sidecar_tun_off();
                 }
                 Config::generate().await
             }
@@ -626,6 +631,11 @@ impl CoreManager {
             return Ok(());
         }
 
+        // MoonSage：Clash Verge 开着时不起内核，等它退了再起（Z8g 方案第一节 4）
+        if crate::moonsage::migrate::hold_core_for_clash_verge() {
+            anyhow::bail!("{}", crate::moonsage::migrate::RUNNING_MSG.render());
+        }
+
         let startup = self.prepare_startup().await;
         tracing::Span::current().record("decision", tracing::field::debug(&startup));
         if matches!(startup, StartupDecision::Wait) {
@@ -778,6 +788,8 @@ impl CoreManager {
 
     #[tracing::instrument(skip_all, level = "info")]
     pub async fn restart_core(&self) -> Result<()> {
+        #[cfg(windows)]
+        let _config_write = Config::try_lock_config_write()?;
         if !self.try_start_config_update() {
             anyhow::bail!("configuration update is already running");
         }
@@ -861,6 +873,12 @@ impl CoreManager {
             || matches!(&state.health, crate::core::runstate::ServiceHealth::Unavailable(reason)
                 if crate::core::service::is_not_auto_started(reason))
         {
+            return;
+        }
+        if matches!(
+            tokio::task::spawn_blocking(crate::core::service::service_stop_reason).await,
+            Ok(Ok(Some(_)))
+        ) {
             return;
         }
 

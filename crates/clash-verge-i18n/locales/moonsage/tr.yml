@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "Bağlantı kesici proxy gerektirir"
+      proxyRemoved: "Bağlantı kesici açık. Doğrudan erişim için kapatın."
+  autocfg:
+    subscriptionWithdrawn: "Sunucu bu cihazın proxy’sini kaldırdı. “{name}” artık güncellenmeyecek ve silinebilir."
+    err:
+      profileNotVerified: "Bu aboneliği güncellemeden önce cihaz profilini yenileyin ve doğrulayın."

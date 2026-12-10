@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# MoonSage 新加，2026-12（oss-ci-release-signing，moonsage 仓库 docs/oss-ci-release-方案.md 第四节「构建矩阵」）。
+# 平时的检查，不用 Secret、只读：
+#   macos  scripts/moonsage-check.sh --all（前端各项、Rust fmt/clippy/单元题、特权服务 crate、前端绑定）；
+#          脚本里送 WSL 检查机的 Linux 段在这里连不上、写「没跑」不挡，由下面的 linux 补上
+#   linux  scripts/moonsage-check-linux.sh：x86_64 Linux 目标的 clippy 和单元题（mac 上交叉编不了）
+# 要整个历史和上游标签：MOONSAGE-CHANGES.md 的题按最近的上游标签 v* 比。
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      HUSKY: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Rust 工具链（rust-toolchain.toml 钉的）
+        run: rustup toolchain install
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.13.0"
+      - run: pnpm install --frozen-lockfile
+      - run: scripts/moonsage-check.sh --all
+
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux 编译依赖
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxslt1.1 libwebkit2gtk-4.1-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Rust 工具链（rust-toolchain.toml 钉的）
+        run: rustup toolchain install
+      # 脚本跑完删掉它的目录，所以给它一份这次提交的树，不在检出目录里跑
+      - name: Linux 段
+        run: |
+          tree="$RUNNER_TEMP/tree"
+          mkdir -p "$tree"
+          git archive HEAD | tar -x -C "$tree"
+          bash "$tree/scripts/moonsage-check-linux.sh" "$tree" 1

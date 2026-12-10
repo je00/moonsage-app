@@ -31,7 +31,10 @@ import { CurrentProxyCard } from '@/components/home/current-proxy-card'
 import { EnhancedCard } from '@/components/home/enhanced-card'
 import { EnhancedTrafficStats } from '@/components/home/enhanced-traffic-stats'
 import { HomeProfileCard } from '@/components/home/home-profile-card'
+import { IntranetHomeCard } from '@/components/home/intranet-card'
 import { ProxyTunCard } from '@/components/home/proxy-tun-card'
+import { isIntranetCardVisible } from '@/components/intranet/intranet-view'
+import { toggleIntranetCard } from '@/components/moonsage/moonsage-view'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useVerge } from '@/hooks/use-verge'
 import { entry_lightweight_mode } from '@/services/cmds'
@@ -137,6 +140,16 @@ const HomeSettingsDialog = ({
       <DialogTitle>{t('home.page.settings.title')}</DialogTitle>
       <DialogContent>
         <FormGroup>
+          {/* MoonSage：「内网」卡的开关放最前（Z8c 留下的，Z8d 方案第一节 9） */}
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={isIntranetCardVisible(cards)}
+                onChange={() => setCards((prev) => toggleIntranetCard(prev))}
+              />
+            }
+            label={t('moonsage.intranet.title')}
+          />
           <FormControlLabel
             control={
               <Checkbox
@@ -242,9 +255,9 @@ const HomePage = () => {
   const homeCards =
     (verge?.home_cards as HomeCardsSettings | undefined) ?? DEFAULT_HOME_CARDS
 
-  // 文档链接函数
+  // 文档链接函数（MoonSage：指到 MoonSage 的说明）
   const toGithubDoc = useLockFn(() =>
-    openExternalUrl('https://clash-verge-rev.github.io/index.html').catch(
+    openExternalUrl('https://github.com/je00/moonsage#readme').catch(
       showNotice.error,
     ),
   )
@@ -269,6 +282,12 @@ const HomePage = () => {
 
   const criticalCards = useMemo(
     () => [
+      // MoonSage：「内网」卡排最前、占满一行；存过的首页卡设置里没有这一项时也显示
+      isIntranetCardVisible(homeCards) && (
+        <Grid size={12} key="intranet">
+          <IntranetHomeCard />
+        </Grid>
+      ),
       renderCard(
         'profile',
         <HomeProfileCard current={current} onProfileUpdated={mutateProfiles} />,
@@ -277,7 +296,7 @@ const HomePage = () => {
       renderCard('network', <NetworkSettingsCard />),
       renderCard('mode', <ClashModeEnhancedCard />),
     ],
-    [current, mutateProfiles, renderCard],
+    [current, mutateProfiles, renderCard, homeCards],
   )
 
   const nonCriticalCards = useMemo(

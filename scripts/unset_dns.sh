@@ -49,7 +49,12 @@ for backup in .original_dns/*; do
         original_dns=$(cat "$backup") || { result=1; continue; }
         # Older releases could back up the placeholder itself.
         [ "$original_dns" = "$1" ] && original_dns=empty
-        networksetup -setdnsservers "$hardware_port" $original_dns
+        set_out=$(networksetup -setdnsservers "$hardware_port" $original_dns 2>&1)
+        set_status=$?
+        # MoonSage（Z8i）：没有管理员权限写不了（退出码 14 或这句话）时整体退 14，App 据此才起管理员认证
+        if [ "$set_status" -eq 14 ] || [[ $set_out == *"requires admin privileges"* ]]; then
+            needs_admin=1
+        fi
         if [ "$(dns_of "$hardware_port")" != "$original_dns" ]; then
             echo "Failed to restore DNS for $hardware_port." >&2
             result=1
@@ -59,4 +64,5 @@ for backup in .original_dns/*; do
     rm -f "$backup" || result=1
 done
 rmdir .original_dns 2>/dev/null
+[ -n "${needs_admin:-}" ] && exit 14
 exit $result

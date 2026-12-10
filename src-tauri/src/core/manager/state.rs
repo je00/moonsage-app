@@ -19,7 +19,10 @@ use tauri_plugin_shell::ShellExt as _;
 
 pub(super) fn explain_core_occupancy(error: anyhow::Error) -> anyhow::Error {
     let detail = error.to_string();
-    if detail.starts_with("process verge-mihomo") && detail.ends_with("; refusing a second core") {
+    // MoonSage（92）：Linux 上我们的内核叫 moonsage-mihomo
+    if (detail.starts_with("process verge-mihomo") || detail.starts_with("process moonsage-mihomo"))
+        && detail.ends_with("; refusing a second core")
+    {
         error.context(clash_verge_i18n::t!("core.alreadyRunning").into_owned())
     } else {
         error

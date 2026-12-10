@@ -1,10 +1,10 @@
 [package]
 name = "clash-verge"
-version = "2.5.10"
-description = "clash verge"
+version = "0.7.0-rc.1"
+description = "MoonSage desktop app (fork of Clash Verge Rev)"
 authors = ["zzzgydi", "Tunglies", "wonfen", "MystiPanda"]
 license = "GPL-3.0-only"
-repository = "https://github.com/clash-verge-rev/clash-verge-rev.git"
+repository = "https://github.com/je00/moonsage-app.git"
 default-run = "clash-verge"
 build = "build.rs"
 edition = "2024"
@@ -24,12 +24,17 @@ tokio-trace = ["clash-verge-logging/tokio-trace"]
 chrome-trace = ["clash-verge-logging/chrome-trace"]
 clippy = ["tauri/test"]
 perf-harness = ["dep:tauri-plugin-wdio-webdriver"]
+# MoonSage：虚拟机里看实物用的测试包（WebDriver 截图），正式包不带（Z8c 方案第一节 7）
+moonsage-e2e = ["dep:tauri-plugin-wdio-webdriver"]
 
 [package.metadata.bundle]
-identifier = "io.github.clash-verge-rev.clash-verge-rev"
+identifier = "io.github.je00.moonsage"
 
 [build-dependencies]
 tauri-build = { version = "2.7.3", features = [] }
+# MoonSage：build.rs 核 App 带的 moonsaged（Z8g 方案第一节 6），版本同 [dependencies]
+serde_json = "1"
+sha2 = "0.11.1"
 
 [dependencies]
 clash-verge-draft = { workspace = true }
@@ -98,7 +103,7 @@ tracing = { workspace = true }
 tauri-plugin-devtools = { version = "2.2.2", optional = true }
 tauri-plugin-mihomo = { git = "https://github.com/clash-verge-rev/tauri-plugin-mihomo", rev = "7a03d16f4d39b1bb885b7babe66b9e153e34b615" }
 async-trait = "0.1.92"
-clash_verge_service_ipc = { git = "https://github.com/clash-verge-rev/clash-verge-service-ipc.git", tag = "v2.7.7", version = "2.7.7", features = [
+clash_verge_service_ipc = { path = "../crates/clash-verge-service-ipc", version = "2.7.7", features = [
   "client",
 ] }
 arc-swap = "1.9.2"
@@ -112,6 +117,9 @@ specta = { version = "=2.0.0-rc.25", features = ["derive", "function", "serde_js
 tauri-specta = { version = "=2.0.0-rc.25", features = ["derive", "typescript"] }
 specta-typescript = "=0.0.12"
 
+# MoonSage：测试包的 WebDriver（moonsage-e2e、perf-harness 特性才带）；Z9c 起 Windows 测试包也要
+tauri-plugin-wdio-webdriver = { version = "=1.5.0", optional = true }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2.191"
 
@@ -120,7 +128,6 @@ libc = "0.2.191"
 clash-verge-signal = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
-tauri-plugin-wdio-webdriver = { version = "=1.5.0", optional = true }
 objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", features = [
   "NSString",
@@ -149,7 +156,15 @@ runas = "=1.2.0"
 winreg = "0.56.0"
 windows-service = "0.8.1"
 windows = { version = "0.62.2", features = ["Win32_Globalization"] }
-windows-sys.workspace = true
+# MoonSage（Z9c）：控制口的命名管道、认 SCM 里的服务、UAC 起 moonsage.exe、读系统代理
+windows-sys = { workspace = true, features = [
+  "Win32_System_Pipes",
+  "Win32_System_Services",
+  "Win32_System_IO",
+  "Win32_System_Com",
+  "Win32_UI_Shell",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-autostart = "2.7.0"

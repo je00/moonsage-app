@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "キルスイッチにはプロキシが必要です"
+      proxyRemoved: "キルスイッチは有効です。直接接続するにはオフにしてください。"
+  autocfg:
+    subscriptionWithdrawn: "サーバーがこの端末のプロキシを解除しました。「{name}」の更新は停止します。削除できます。"
+    err:
+      profileNotVerified: "購読を更新する前にデバイスプロファイルを更新し、認証してください。"

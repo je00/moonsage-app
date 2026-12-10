@@ -8,6 +8,7 @@ mod core;
 mod enhance;
 mod feat;
 pub mod ipc;
+mod moonsage; // MoonSage：和 moonsaged 说话（Z8c 方案）
 mod process;
 pub mod utils;
 
@@ -68,6 +69,13 @@ mod app_init {
                     .socket_path(crate::config::IClashTemp::guard_external_controller_ipc())
                     .build(),
             );
+
+        // MoonSage：测试包挂 WebDriver，虚拟机里截图看实物；正式包不带这个特性。Windows 测试包也挂（Z9c P20：原来只在 macOS
+        // 挂，Windows 上插件编进去了却没注册，4445 不听）
+        #[cfg(feature = "moonsage-e2e")]
+        {
+            builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+        }
 
         // Devtools plugin only in debug mode with feature tauri-dev
         // to avoid duplicated registering of logger since the devtools plugin also registers a logger
@@ -271,7 +279,7 @@ pub fn run() -> std::process::ExitCode {
 
             #[cfg(target_os = "macos")]
             if let Some(window) = _app_handle.get_webview_window("main") {
-                let _ = window.set_title("Clash Verge");
+                let _ = window.set_title("MoonSage");
             }
         }
 

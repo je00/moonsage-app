@@ -1,0 +1,681 @@
+{
+  "nav": {
+    "intranet": "Intranet"
+  },
+  "time": {
+    "secondsAgo": "{{n}}s ago",
+    "minutesAgo": "{{n}} min ago",
+    "hoursAgo": "{{n}} h ago",
+    "daysAgo": "{{n}} d ago"
+  },
+  "intranet": {
+    "title": "Intranet",
+    "notYet": "Not connected to moonsaged yet",
+    "connectedUdp": "Connected · UDP",
+    "connectedUdpEntry": "Connected · UDP {{entry}}",
+    "connectedTcp": "Connected · TCP fallback",
+    "paren": " ({{reason}})",
+    "switching": "UDP unreachable, switching · {{secs}}s",
+    "down": "Intranet down · {{ago}}",
+    "reason": {
+      "pinnedTcp": "TCP only",
+      "retryIn": "UDP blocked, retry in {{n}} min",
+      "locked": "UDP unstable, staying on TCP until {{time}}"
+    },
+    "address": "Address {{address}}",
+    "handshake": "Handshake {{ago}}",
+    "noHandshake": "No handshake yet",
+    "switches": "{{n}} switches in 24 h",
+    "connect": "Connect intranet",
+    "pinLabel": "Line",
+    "pinHint": "Changing the line or connecting needs this Mac's admin password",
+    "pin": {
+      "auto": "Auto",
+      "udp": "UDP only",
+      "tcp": "TCP only"
+    },
+    "lines": {
+      "title": "Lines",
+      "udp": "UDP {{entry}}",
+      "udpPlain": "UDP",
+      "tcp": "TCP fallback",
+      "inUse": "In use",
+      "standby": "Standby",
+      "standbyTcp": "Standby · no tunnel",
+      "unavailable": "wstunnel not installed",
+      "down": "Unreachable",
+      "off": "Off"
+    },
+    "logs": {
+      "title": "Recent",
+      "empty": "No logs yet"
+    },
+    "doctor": {
+      "title": "Diagnostics",
+      "run": "Diagnose",
+      "running": "Diagnosing…",
+      "copy": "Copy report",
+      "copied": "Copied",
+      "allOk": "All {{n}} checks passed",
+      "summary": "{{bad}} ✗, {{warn}} !",
+      "hint": "Diagnostics need this Mac's admin password",
+      "hintWin": "The diagnosis needs a click on \"Yes\" in the Windows elevation prompt (UAC)"
+    },
+    "home": {
+      "in": "At home: names for {{network}} go over the home LAN",
+      "away": "Away: everything goes over AWG",
+      "other": "Home LAN: {{why}}"
+    },
+    "open": "Open",
+    "hint": {
+      "not_running": "Install moonsaged first (the first-run wizard will do it later).",
+      "no_permission": "Add this user to the admin group, or log in as an administrator.",
+      "bad_reply": "Upgrade moonsaged or the app so their versions match.",
+      "no_reply": "moonsaged is stuck; restart it: sudo launchctl kickstart -k system/io.github.je00.moonsaged",
+      "daemon": "",
+      "no_permissionWin": "This account is not an administrator: log in as one, or add it to the Administrators group.",
+      "no_replyWin": "moonsaged is stuck: run Restart-Service MoonSage in an administrator terminal, or restart the computer.",
+      "not_service": "Another program is holding the control pipe: restart the computer; if it persists, rerun the MoonSage installer.",
+      "no_permissionLinux": "Finish setup under Settings → MoonSage → MoonSage service. If access still fails, have an administrator add your account to the group shown above, then sign out and back in. If neither sudo nor wheel exists, create wheel and restart the MoonSage service.",
+      "no_replyLinux": "moonsaged is stuck: run sudo systemctl restart moonsage in a terminal, or restart the computer."
+    },
+    "linkDown": "Intranet disconnected manually · {{ago}}",
+    "ifaceBusy": "Disconnected: tunnel adapter is not up",
+    "ifaceBusyDetail": "{{why}}: disconnect it in AmneziaWG first",
+    "pausedDetail": "Not probing, switching or reporting",
+    "pinHintWin": "Changing the line or connecting needs a click on \"Yes\" in the Windows elevation prompt (UAC)",
+    "profilePending": "Ein neues Geräteprofil ist verfügbar. Lade es aus dem Panel herunter und importiere es hier."
+  },
+  "about": {
+    "title": "License and source",
+    "basedOn": "MoonSage is derived from Clash Verge Rev and modified; like it, it is released under GPL-3.0. Source code ships alongside the installer; MOONSAGE-CHANGES.md in the source lists the upstream files we changed."
+  },
+  "config": {
+    "title": "MoonSage",
+    "auto": "Auto config",
+    "autoDesc": "Subscription, overrides, TUN and DNS follow the panel and are locked. Turn off for manual config, like the original app.",
+    "noFacts": "No profile from moonsaged yet: auto config takes effect once it arrives; until then everything is editable",
+    "node": "This node",
+    "profile": "Client profile",
+    "profileAt": "fetched {{time}}",
+    "profileNever": "not fetched yet",
+    "doctor": "Diagnostics",
+    "doctorOpen": "Run on the Intranet page",
+    "home": {
+      "title": "Home LAN direct",
+      "unknown": "moonsaged did not report",
+      "ask": "Is this your home network?",
+      "yes": "Yes",
+      "no": "No",
+      "hint": "Answering asks for this Mac's administrator password",
+      "state": {
+        "home": "At home: {{network}} names use the home LAN",
+        "away": "Away: via AWG",
+        "ask": "Waiting for your answer",
+        "pending": "Reported to the panel, waiting for approval",
+        "off": "Off",
+        "none": "No home network registered on the panel"
+      },
+      "label": {
+        "on": "On",
+        "onNetwork": "On · {{network}}",
+        "off": "Off",
+        "none": "Not registered on the panel"
+      },
+      "hintWin": "Answering needs a click on \"Yes\" in the Windows elevation prompt (UAC)"
+    },
+    "confirm": {
+      "toManual": {
+        "title": "Switch to manual config?",
+        "body": "Subscription, overrides, TUN and DNS unlock and become yours to change; later panel changes no longer follow automatically. The intranet and its floor rules keep working.",
+        "ok": "Switch to manual"
+      },
+      "toAuto": {
+        "title": "Switch back to auto config?",
+        "body": "Switches back to this node's subscription and sets TUN and DNS from the panel; manual network settings are overwritten. Subscriptions you added stay.",
+        "ok": "Switch to auto"
+      }
+    },
+    "locked": "Auto config",
+    "lockedTip": "Locked by auto config; click to switch to manual in Settings",
+    "tunLocked": "Auto config: set from the panel's deployment wizard and locked. Change it on the panel, or switch to manual in Settings → MoonSage.",
+    "tunFloor": "Intranet subnets and the VPS address are excluded too: intranet packets go straight into AWG (floor rules are always on)",
+    "dnsLocked": "Auto config uses the panel subscription's DNS",
+    "bannerAuto": "Auto config: subscription, overrides, TUN and DNS follow this node's settings on the panel and are locked.",
+    "bannerManual": "Manual config: subscription, overrides, TUN and DNS are yours, like the original app. Intranet floor rules stay on; you are warned before changes that would cut the intranet.",
+    "toManual": "Switch to manual",
+    "toAuto": "Switch back to auto",
+    "notUsed": "Not used under auto config",
+    "floor": {
+      "title": "Intranet floor rules",
+      "tag": "Built in",
+      "on": "Always on",
+      "desc": "Added last, overrides can't remove them: intranet subnets and names via the AWG interface, VPS address and moonsaged/wstunnel direct, front-door names skip fake-ip"
+    },
+    "reminder": "The intranet needs these; the floor rules add them back anyway: {{items}}",
+    "subFailed": "Last update failed; using the copy from {{time}}",
+    "tunUnavailable": "TUN cannot start: the system service is not installed yet (the first-run wizard installs it). The intranet still works.",
+    "bundle": {
+      "title": "MoonSage service",
+      "versions": "Installed {{installed}}, app carries {{bundled}}",
+      "notInstalled": "not installed",
+      "upgrade": "Upgrade",
+      "replace": "Use the app's copy",
+      "noBundle": "This build doesn't carry the MoonSage service (development build)",
+      "prompt": "A newer MoonSage service {{version}} is available: upgrade it in Settings → MoonSage",
+      "installed": "The MoonSage service is installed",
+      "setup": "Finish setup"
+    },
+    "outdated": "The MoonSage service is too old; auto config starts after you upgrade it"
+  },
+  "enroll": {
+    "notEnrolled": "This device isn't registered yet",
+    "notEnrolledDetail": "Device {{name}} is waiting for approval; the QR code is in the setup wizard",
+    "welcome": "Welcome to MoonSage",
+    "steps": {
+      "register": "Register this computer",
+      "connect": "Connect intranet and subscription",
+      "killswitch": "Kill switch"
+    },
+    "approveTitle": "Approve this computer in the panel",
+    "approveHelp": "Öffne in deinem Panel die Freigabe für neue Geräte und füge den Registrierungscode ein oder bestätige das Gerät über die Server-Konsole.",
+    "scan": "Scan with a phone on the intranet",
+    "name": "Device name",
+    "fingerprint": "Public key fingerprint",
+    "fingerprintHelp": "Must match the one shown on the panel's confirmation page",
+    "copyCode": "Copy registration code",
+    "copied": "Registration code copied",
+    "waiting": "Waiting for approval… Once approved, the intranet and subscription are set up automatically.",
+    "expiresIn": "Code expires in {{left}}",
+    "codeGone": "The QR code expired (5 minutes). If it was just approved, it will still connect before {{until}}; otherwise generate a new one.",
+    "void": {
+      "expired": "Registration code expired",
+      "cancelled": "Registration cancelled",
+      "failed": "Approved, but this computer can't use the configuration it got",
+      "bad_reply": "The front door didn't return a registration profile"
+    },
+    "renew": "Generate a new code",
+    "cancel": "Cancel registration",
+    "pollErr": "Front door error (still retrying): {{err}}",
+    "form": {
+      "help": "Keys are generated on this computer and the private key never leaves it; then approve by scanning from a device on the intranet. You'll be asked for an administrator password once.",
+      "nameHelp": "Letters, digits, dot, underscore, hyphen; can be changed when approving",
+      "front": "Kopplungsadresse des Servers",
+      "frontHelp": "Domain oder öffentliche IPv4-Adresse mit optionalem Port, etwa 203.0.113.5:8444.",
+      "more": "More",
+      "panel": "Panel address",
+      "panelHelp": "Optional. Mit der HTTP(S)-Adresse des Panels öffnet der QR-Code die Freigabeseite.",
+      "start": "Generate registration code",
+      "helpWin": "Keys are generated on this computer and the private key never leaves it; approve by scanning with a device already on the intranet. Needs one click on \"Yes\" in the elevation prompt (UAC).",
+      "helpLinux": "A key pair is generated here; the private key never leaves this computer. Approve it by scanning from a device already on the intranet. You enter the administrator password once: that one time installs AmneziaWG, the MoonSage service and the core (takes a few minutes)."
+    },
+    "notInstalled": {
+      "title": "Install the intranet service first",
+      "help": "MoonSage's intranet service (moonsaged) isn't installed. In Terminal, go to the folder of the install package and run:",
+      "after": "This page moves on automatically once it's installed.",
+      "helpWin": "The MoonSage intranet service (moonsaged) is not installed: rerun the MoonSage installer, then come back here."
+    },
+    "error": "Can't see moonsaged: {{message}}",
+    "importLink": "Already have the node config downloaded from the panel? Import it",
+    "import": {
+      "title": "Import node config downloaded from the panel",
+      "help": "Choose the *-main.conf downloaded from the panel (the matching *-backup1.conf must be next to it), then paste this node's subscription link. You'll be asked for an administrator password once.",
+      "file": "Choose *-main.conf",
+      "chosen": "Chosen: {{file}}",
+      "link": "Subscription link",
+      "linkHelp": "The one on the panel's node card, starting with https://",
+      "go": "Import",
+      "busy": "Importing…",
+      "helpWin": "Pick the *-main.conf downloaded from the panel (the matching *-backup1.conf must be next to it), then paste this node's subscription link. Needs one click on \"Yes\" in the elevation prompt (UAC)."
+    },
+    "done": {
+      "title": "Intranet connected",
+      "detail": "Node {{node}}, intranet address {{address}}",
+      "sub": "Subscription added automatically: MoonSage · {{node}}",
+      "subPending": "Adding this node's subscription…",
+      "tunService": "The virtual NIC needs a system service",
+      "tunInstall": "Install",
+      "tunReady": "The virtual NIC's system service is installed",
+      "intranetOnly": "Dieses Gerät verbindet sich nur mit dem Intranet. Internetverkehr läuft weiterhin direkt über diesen Computer."
+    },
+    "next": "Next",
+    "back": "Back",
+    "later": "Later",
+    "finish": "Finish",
+    "enterWizard": "Register this computer",
+    "banner": "This device isn't registered: scan to register in the wizard, or import the config downloaded from the panel",
+    "copy": "Copy",
+    "stopped": "This device is already set up (registered or imported), but moonsaged isn't running: run sudo launchctl kickstart -k system/io.github.je00.moonsaged in Terminal, or restart the computer.",
+    "install": {
+      "title": "Install the MoonSage service",
+      "help": "MoonSage's intranet service (moonsaged) isn't installed on this Mac. The app carries {{version}}; click below to install it (you'll be asked for your Mac password once).",
+      "button": "Install the MoonSage service",
+      "after": "This page moves on automatically once it's installed."
+    },
+    "moveApp": {
+      "title": "Move MoonSage into Applications first",
+      "titleWin": "The MoonSage service comes with the installer",
+      "titleLinux": "Something is wrong with the MoonSage installation"
+    },
+    "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
+    "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "codeOnly": "Dieser QR-Code enthält den Registrierungscode.",
+    "secretCode": "Registrierungscode und QR-Code bleiben auch nach der Kopplung vertraulich. Scanne vor Ort oder füge den Code direkt in dein Panel oder deine SSH-Sitzung ein. Vermeide Screenshots und die Weitergabe in Chats.",
+    "startOffline": "Offline koppeln",
+    "offlineWaiting": "Lade nach der Freigabe das Geräteprofil herunter und importiere es auf diesem Computer.",
+    "pickProfile": "Profildatei auswählen",
+    "profileImported": "Profil importiert. Lösche die heruntergeladene Datei."
+  },
+  "devices": {
+    "tab": {
+      "status": "Status",
+      "devices": "Devices"
+    },
+    "view": {
+      "graph": "Graph",
+      "list": "List"
+    },
+    "retest": "Retest",
+    "retesting": "Testing…",
+    "retestOne": "Retest this one",
+    "side": {
+      "outbound": "I can reach · {{n}}",
+      "inbound": "Can reach me · {{n}}"
+    },
+    "search": "Search name, address, port",
+    "sep": ", ",
+    "sepParts": "; ",
+    "local": "This Mac",
+    "localSub": "{{address}}",
+    "hub": "VPS",
+    "hubSub": "Hub",
+    "more": "+{{n}} more",
+    "moreSub": "{{online}} online · {{offline}} offline",
+    "moreUnseen": "Can't see right now",
+    "moreFilter": "{{n}} folded in the graph",
+    "clearFilter": "Show all",
+    "card": {
+      "unseen": "— Can't see right now",
+      "bad": "Port down · {{ports}}",
+      "off": "Offline · {{ago}}",
+      "never": "Offline · never connected",
+      "quiet": "VLESS · no traffic",
+      "unknown": "Online status unknown",
+      "traffic": "VLESS · traffic",
+      "connected": "Connected · {{service}}",
+      "ok": "OK · {{rtt}}",
+      "pingOk": "OK · ping replied",
+      "pingNoReply": "Online · no ping reply",
+      "notProbed": "Online · not tested",
+      "online": "Online"
+    },
+    "service": {
+      "ssh": "SSH",
+      "web": "Web",
+      "smb": "File sharing",
+      "rdp": "Remote Desktop",
+      "vnc": "Screen Sharing"
+    },
+    "online": {
+      "unseen": "Can't see right now",
+      "hub": "Hub",
+      "recent": "Online · {{ago}}",
+      "idle": "Offline · {{ago}}",
+      "never": "Offline · never connected",
+      "traffic": "VLESS · traffic",
+      "quiet": "VLESS · no traffic",
+      "unknown": "Unknown"
+    },
+    "port": {
+      "notProbed": "Not tested · click Retest",
+      "reason": {
+        "inbound_only": "It can only reach this Mac; not tested",
+        "online_unknown": "Online status unknown; not tested",
+        "offline": "Offline; not tested",
+        "no_address": "No intranet address; not tested",
+        "outside_network": "Address outside the intranet; not tested",
+        "ranges": "Range grant; ports not tested one by one",
+        "udp_only": "Only UDP ports granted; not tested",
+        "unknown_scope": "Grant not understood; not tested",
+        "no_ports": "No explicit ports; not tested"
+      },
+      "ok": "{{port}} open · {{rtt}}",
+      "fail": {
+        "refused": "{{port}} refused",
+        "timeout": "{{port}} no answer",
+        "unreachable": "{{port}} unreachable",
+        "error": "{{port}} failed"
+      },
+      "pingOk": "ping replied · {{rtt}} (full grant, ping only)",
+      "pingOkRanged": "ping replied · {{rtt}}",
+      "pingNoReplyRanged": "no ping reply",
+      "ping": {
+        "no_reply": "no ping reply (full grant, ping only)",
+        "no_permission": "ping needs root; not tested"
+      },
+      "skipped": "{{n}} more ports not tested (at most 5 per device)",
+      "ranges": "port ranges not tested one by one",
+      "udp": "UDP not tested",
+      "measuredAgo": " (tested {{n}} min ago)"
+    },
+    "conn": {
+      "in": "it → this Mac {{service}}",
+      "out": "this Mac → it {{service}}",
+      "title": "Connected",
+      "none": "None"
+    },
+    "line": {
+      "down": {
+        "daemon": "Down · switching lines",
+        "unreachable": "Down · device API and probe target silent",
+        "link_down": "Disconnected by hand"
+      },
+      "tcp": "TCP fallback",
+      "udp": "UDP {{entry}}"
+    },
+    "entry": {
+      "main": "main",
+      "backup1": "backup 1",
+      "backup2": "backup 2"
+    },
+    "path": "Path (measured)",
+    "route": {
+      "title": "Route",
+      "badge": "Direct",
+      "direct": "direct ({{via}})",
+      "directRtt": "direct ({{via}}), round trip {{rtt}} ms",
+      "handshake": "path found ({{via}}), handshaking; traffic still goes via the VPS",
+      "handshakeNoVia": "path found, handshaking; traffic still goes via the VPS",
+      "trying": "punching a hole; traffic goes via the VPS",
+      "heard": "peer is there; traffic goes via the VPS",
+      "waiting": "waiting for a reply; traffic goes via the VPS",
+      "silent": "no reply (probably an old version or offline); traffic goes via the VPS",
+      "relay": "traffic goes via the VPS",
+      "fails": "; {{n}} rounds failed in a row",
+      "retryIn": "; {{n}} rounds failed in a row, trying again in {{min}} min",
+      "notListed": "via the VPS (not on the direct list: both devices must allow each other on all ports in the panel)",
+      "via": {
+        "ipv6": "IPv6",
+        "lan": "LAN",
+        "ipv4": "public IPv4"
+      }
+    },
+    "seg": {
+      "one": "This Mac → VPS",
+      "two": "VPS → {{name}}",
+      "three": "{{name}} ports",
+      "unseen2": "Can't reach the VPS, so can't ask",
+      "isVps": "It is the VPS; nothing to check here",
+      "recent": "Online · handshake {{ago}}",
+      "idle": "Offline · last handshake {{ago}}",
+      "never": "Never connected to the VPS",
+      "unknown": "The VPS can't tell whether it is online",
+      "unseen3": "Will test once segment 1 is back"
+    },
+    "conclusion": {
+      "line_down": "Broken at segment 1: this Mac lost the VPS; it is not {{name}}’s problem. Check again once the line is back.",
+      "vless": "It is a VLESS device: it can only reach this Mac, and all we know is whether it had traffic recently.",
+      "offline": "Broken at segment 2: it is offline (last handshake {{ago}}). Lid closed or powered off; not a fault.",
+      "never": "Broken at segment 2: it has never connected to the VPS. Is it set up and powered on?",
+      "online_unknown": "Segment 2 unknown: the VPS can't read online status, so ports were not tested.",
+      "inbound_only": "First two segments OK. It can reach this Mac; this Mac has no grant to reach it, so no ports tested.",
+      "ping_no_reply": "First two segments OK; no ping reply. Many systems ignore ping, so this doesn't mean it is unreachable.",
+      "ok_partial": "All three segments OK (tested ports open; ranges, UDP and extra ports not tested).",
+      "ok": "All three segments OK.",
+      "not_probed": "First two segments OK; ports not tested yet. Click “Retest this one”.",
+      "no_probe": "First two segments OK; {{why}}.",
+      "ports_refused": "Broken at segment 3: {{refused}} refused the connection: it is there, but nothing listens on that port.",
+      "ports_silent": "Broken at segment 3: {{silent}} did not answer: probably its firewall blocks the intranet.",
+      "ports_mixed": "Broken at segment 3: {{refused}} refused (nothing listens there); {{silent}} did not answer (probably its firewall)."
+    },
+    "kind": {
+      "awg": "AWG",
+      "vless": "VLESS",
+      "vps": "VPS"
+    },
+    "direction": {
+      "mutual": "↔ Both ways",
+      "outbound": "→ I can reach",
+      "inbound": "← Can reach me"
+    },
+    "dirShort": {
+      "mutual": "↔",
+      "outbound": "→",
+      "inbound": "←"
+    },
+    "grants": {
+      "title": "Grants (panel)",
+      "out": "I can reach it",
+      "in": "It can reach me",
+      "none": "No grant"
+    },
+    "act": {
+      "ssh": "Copy SSH command",
+      "web": "Open web page",
+      "rdp": "Open Remote Desktop",
+      "vnc": "Open Screen Sharing",
+      "copy": "Copy address",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "copied": "Copied"
+    },
+    "cols": {
+      "device": "Device · direction",
+      "online": "Online (VPS handshake)",
+      "port": "Ports (tested here)",
+      "conn": "Connected",
+      "grant": "Grant (panel)"
+    },
+    "sortNote": "Order: port down → connected → pinned → online → offline",
+    "legend": "Solid = this Mac's line (measured)   Dashed = grant direction from the panel   ● OK / port down   ○ offline (asleep or off; not a problem)",
+    "panel": "See the whole network in the panel ↗",
+    "selectHint": "Click a device to see its path",
+    "empty": "The panel has no grants involving this Mac.",
+    "emptySide": "No devices on this side.",
+    "noMatch": "Nothing found.",
+    "banner": {
+      "title": "This Mac lost the VPS",
+      "daemon": "None of the devices below can be seen right now; it isn't their fault. Switching lines, usually back within a minute.",
+      "unreachable": "None of the devices below can be seen right now; it isn't their fault: the VPS device API and the probe target are both silent.",
+      "noView": "No device list yet; check again once the line is back.",
+      "toStatus": "See lines →"
+    },
+    "linkDown": "The intranet was disconnected by hand. Connect it to see devices.",
+    "notReady": "moonsaged isn't running yet, or this Mac isn't enrolled: check the Status tab.",
+    "probeLimited": "Just tested; wait a few seconds before retesting.",
+    "onlineUnavailable": "The VPS can't read online status right now: online is unknown, so ports are not tested.",
+    "loading": "Loading devices…",
+    "error": "Can't read devices: {{message}}",
+    "keepOld": "Showing the last list.",
+    "lineShort": {
+      "down": "✕ Down",
+      "link_down": "Disconnected"
+    },
+    "probeCut": "This round did not finish (moonsaged is busy); showing the last results. Retest in a moment."
+  },
+  "migrate": {
+    "title": "Import from Clash Verge",
+    "help": "Found Clash Verge's subscriptions and settings. You can import them: subscriptions (greyed out under auto config, usable in manual config), appearance, hotkeys, latency test, system proxy, ports, proxy mode. The virtual NIC, DNS, WebDAV account and startup script are not imported. Nothing on the Clash Verge side changes.",
+    "autostart": "So the two don't both start at login, turn off Clash Verge's launch at login (you can restore it in Settings)",
+    "running": "Clash Verge is still running: the two fight over ports and the virtual NIC. Quit Clash Verge first (and turn off its launch at login if set). MoonSage starts its core once it's gone.",
+    "import": "Import",
+    "again": "Import again (only what's missing)",
+    "skip": "Skip",
+    "done": "Imported:",
+    "restore": "Restore Clash Verge's launch at login",
+    "restoreHelp": "Its launch at login was turned off during import; click to put it back",
+    "restoreDone": "Clash Verge's launch at login is restored",
+    "tunConflict": "Another mihomo virtual adapter ({{names}}, e.g. Clash Verge) is also on and the two fight over routes: turn off its virtual adapter in Clash Verge and quit it.",
+    "helpLinux": "Found Clash Verge's subscriptions and settings. You can bring in: subscriptions (greyed out under auto config, usable in manual config), appearance, hotkeys, latency tests, system proxy, proxy mode. Ports are not imported (both stay installed and each keeps its own ports); the virtual adapter, DNS, WebDAV account and startup script are not imported either. Nothing changes on the Clash Verge side: turn off its autostart and virtual adapter in its own settings."
+  },
+  "killswitch": {
+    "name": "Kill switch",
+    "tabTun": "TUN",
+    "added": "Added by MoonSage",
+    "tooltip": "When the proxy core is not running, no program may reach the internet directly, so your real IP never leaks; direct DNS is always blocked",
+    "settings": "Kill switch settings",
+    "intro": "When the proxy core is not running, no program may reach the internet directly, so your real IP never leaks; direct DNS is always blocked. Once on, it is active from boot.",
+    "needService": "The kill switch only recognizes a proxy core run as administrator through the system service; without the service (the core runs as a normal user) it never recognizes it, and turning the kill switch on cuts the internet.",
+    "title": {
+      "unknown": "Can't see the kill switch: {{message}}",
+      "enroll": "This computer isn't enrolled yet: the kill switch can be turned on after enrolling",
+      "outdated": "This MoonSage service has no kill switch yet: upgrade it in Settings → MoonSage",
+      "not_loaded": "The kill switch is on but its rules are not loaded: right now it is as good as off",
+      "stuck": "The kill switch rules were not removed: the internet may still be blocked",
+      "paused": "Direct for now: protection resumes at {{time}} ({{left}} left)",
+      "pausedNoTime": "Direct for now, protection resumes automatically",
+      "blocked": "Kill switch on: the proxy core is not running, the internet is cut (intranet still works)",
+      "blockedUnrecognized": "Kill switch on: the proxy core was not recognized, the internet is blocked",
+      "blockedSidecar": "Kill switch on: the core the app runs by itself is not recognized, the internet is blocked",
+      "on": "Kill switch on: the proxy core is running, the internet works as usual",
+      "off": "Kill switch off: when the proxy core is not running, programs reach the internet directly"
+    },
+    "problem": {
+      "error": "Error: {{error}}",
+      "notLoaded": "The rules did not load and moonsaged gave no reason",
+      "stuck": "The kill switch is off (or paused), yet its rules are still in pf and moonsaged gave no reason",
+      "otherAnchor": "Another kill switch (pf anchor {{anchor}}) is still loaded: with both loaded, whichever comes first wins",
+      "notRecognized": "The proxy core is running but the kill switch did not recognize it (names it looks for: {{names}}); the internet is blocked",
+      "sidecar": "The proxy core is run by the app as a normal user (the system service is not installed); the kill switch can't recognize it, so the internet stays cut",
+      "coreStopped": "The proxy core is not running: the kill switch is cutting the internet so your real IP does not leak",
+      "coreGone": "The proxy core is gone: the kill switch is cutting the internet so your real IP does not leak",
+      "egress": "Internet traffic leaves through {{iface}} (a physical interface), not the virtual NIC",
+      "blackhole": "{{warning}}",
+      "stuckWin": "The kill switch is off (or going direct), but its WFP rules are still there and moonsaged did not say why",
+      "stuckLinux": "The kill switch is off (or going direct), but its nft table (inet moonsage) is still there and moonsaged did not say why"
+    },
+    "fix": {
+      "error": "moonsaged retries every 5 seconds. If it keeps failing, run Diagnose on the Intranet page and send the report to your admin.",
+      "otherAnchor": "Keep this one on and uninstall the other one; this one takes effect after that.",
+      "notRecognized": "If you need the internet now, click \"Go direct for 5 minutes\"; then click \"Restart core\" in Settings → Clash core. If it is still not recognized, run Diagnose on the Intranet page and send the report to your admin.",
+      "sidecar": "Click \"Install service\" (asks for your computer password once); the core then runs as administrator and the kill switch recognizes it. Until then turn the kill switch off, or click \"Go direct for 5 minutes\".",
+      "coreStopped": "The internet comes back once the core is running. If you need it now (say, a hotel or airport Wi-Fi login page), click \"Go direct for 5 minutes\".",
+      "coreGone": "The internet comes back once the core is running. If you need it now (say, a hotel or airport Wi-Fi login page), click \"Go direct for 5 minutes\".",
+      "egress": "Only programs that use the system proxy can reach the internet; direct connections are blocked. To let every program through, turn on \"Virtual NIC mode\" in the home page's Network Settings card; under auto config it turns on by itself, and if it hasn't, the system service is most likely not installed yet.",
+      "blackholeCovered": "The kill switch is on, so this gap is closed: intranet packets never leave through a physical interface.",
+      "blackholeOpen": "Turning the kill switch on closes this gap.",
+      "blackhole": "To fix it for good: close the tunnel holding this range (most likely one in the AmneziaWG app); after a reboot MoonSage adds its blackhole. If a home interface holds it (your home network overlaps the intranet), change the router's subnet."
+    },
+    "row": {
+      "core": "Proxy core",
+      "rules": "Rules",
+      "egress": "Internet exit",
+      "dns": "Direct DNS",
+      "awg": "Intranet",
+      "checked": "Last check"
+    },
+    "value": {
+      "coreRunning": "Running · {{name}} (PID {{pid}})",
+      "coreMissing": "Not recognized (names: {{names}})",
+      "rulesCore": "Loaded: core running, the core may go direct",
+      "rulesBlocked": "Loaded: only LAN, DHCP and the exceptions",
+      "rulesOff": "Not loaded (off)",
+      "rulesPaused": "Removed (direct for now)",
+      "rulesNone": "Not loaded",
+      "rulesStuck": "Not removed: the internet may still be blocked",
+      "egressTunnel": "{{iface}} · tunnel, allowed",
+      "egressPhysical": "{{iface}} · physical interface",
+      "dnsBlocked": "Blocked",
+      "dnsOpen": "Not blocked",
+      "awgTunnelOnly": "{{cidrs}} only through the tunnel"
+    },
+    "from": {
+      "none": "No address yet, not reachable for now",
+      "dohAgo": "DoH · {{ago}}",
+      "cacheAgo": "Last result · {{ago}}",
+      "doh": "DoH",
+      "cache": "Last result",
+      "seed": "Initial value",
+      "ip": "Is an IP"
+    },
+    "pause": "Go direct for 5 minutes",
+    "pauseHelp": "For hotel and airport Wi-Fi login pages; protection resumes automatically. Turning protection on or off and going direct all need your computer password or Touch ID.",
+    "resume": "Resume now",
+    "installService": "Install service",
+    "confirm": {
+      "title": "The system service is not installed",
+      "body": "The system service is not installed on this computer and the core runs as a normal user, so turning the kill switch on cuts the internet completely: the kill switch only recognizes a core run as administrator through the system service. Install the system service first (asks for your computer password once), then turn it on.",
+      "force": "Turn on anyway"
+    },
+    "exceptions": "Direct exceptions",
+    "exceptionsHelp": "Reachable even when the proxy core is not running",
+    "col": {
+      "domain": "Address",
+      "port": "Port",
+      "addrs": "Resolves to",
+      "source": "Source"
+    },
+    "source": {
+      "auto": "Auto · client profile",
+      "manual": "Manual"
+    },
+    "noManual": "No manual exceptions yet.",
+    "add": {
+      "title": "Add one",
+      "domain": "Domain or IPv4",
+      "port": "Port",
+      "proto": "Protocol",
+      "submit": "Add",
+      "badDomain": "Write a domain (e.g. www.example.com) or an IPv4 address: letters, digits, dots, hyphens; no https://, no port",
+      "badPort": "Port must be 1–65535",
+      "dupManual": "This one is already a manual exception",
+      "dupAuto": "The automatic exceptions already have this one"
+    },
+    "delete": "Delete this one",
+    "gaps": "Known gaps: no rules from boot until the MoonSage service starts; up to about 0.5 s from the core exiting to removing its allowance; while the core runs, programs running as administrator can still bind a physical interface; up to 5 s to restore pf after another program disables or flushes it; if the service can't start while going direct, it stays direct.",
+    "notice": {
+      "on": "Kill switch on",
+      "off": "Kill switch off",
+      "paused": "Direct for 5 minutes, protection resumes automatically",
+      "resumed": "Kill switch resumed",
+      "added": "Exception added: {{rule}}",
+      "deleted": "Exception deleted: {{rule}}",
+      "slow": "The command finished but the status hasn't caught up yet: check again in a few seconds"
+    },
+    "wizard": {
+      "lead": "When on, if the proxy core (built into the app) is not running, this computer can't reach the internet and your real IP never leaks; the intranet still works.",
+      "pause": "When hotel or airport Wi-Fi wants you to log in first, click \"Go direct for 5 minutes\"; protection resumes automatically.",
+      "auth": "Turning it on, off or going direct all need your computer password or Touch ID, so programs without your password can't turn it off.",
+      "later": "Off by default. You can turn it on or off later in the Kill switch tab of the home page's Network Settings card, or in Settings → System."
+    },
+    "gapsWin": "Known gaps: turning the kill switch on cuts direct connections that are already open (the system rechecks them under the new rules); during the first seconds of boot, before the MoonSage service starts, internet is not blocked; while the core runs, its own direct traffic leaves through the physical adapter; with UAC set to \"Never notify\", programs in the same account can elevate silently; VMs on a Hyper-V external switch are not covered; if the service cannot start while going direct, it stays direct.",
+    "gapsLinux": "Known gaps: no rules before the kill switch boot unit loads them at boot; up to about 0.5 s while the core exits or restarts before the rules are swapped; only cores inside the privileged services are allowed (MoonSage's, and the one of the proxy app you migrated from if it is installed), so other root daemons (apt, snap updates) binding the physical adapter are blocked; if another program flushes nft (systemctl restart nftables and the like) the rules come back within 5 s, and stay gone while the MoonSage service is stopped; programs that can craft raw packets (root, containers) can carry data in IPv6 neighbour discovery; if the service cannot start while going direct, it stays direct.",
+    "noProxy": {
+      "off": "Für dieses Gerät ist kein Proxy eingerichtet.",
+      "offFix": "Der Kill-Switch verhindert Datenlecks bei aktivem Proxy.",
+      "enabled": "Der Server hat den Proxy entfernt. Der Kill-Switch blockiert weiterhin den Internetzugang.",
+      "enabledFix": "Deaktiviere den Kill-Switch für den direkten Zugang."
+    }
+  },
+  "leftover": {
+    "title": "Network settings were not restored",
+    "message": "When MoonSage last quit it could not restore {{what}}, and the proxy core is not running now, so this Mac may be offline. Restoring needs administrator rights: after you click Fix, macOS asks for your password in a box that says “MoonSage wants to restore the system proxy and DNS”.",
+    "what": {
+      "both": "the system proxy and DNS",
+      "proxy": "the system proxy",
+      "dns": "DNS"
+    },
+    "fix": "Fix",
+    "later": "Later",
+    "fixed": "Restored {{fixed}}",
+    "nothingLeft": "Nothing left to restore: the system proxy and DNS no longer point at MoonSage, or another program is using the proxy port (so MoonSage leaves it alone)",
+    "partial": "Restored {{fixed}}, but {{left}} is still not restored. Click Fix to try again, or change it yourself in System Settings > Network",
+    "notFixed": "Nothing was restored: {{left}} is unchanged. Click Fix to try again, or change it yourself in System Settings > Network",
+    "writeFailed": "Nothing was restored: macOS did not allow writing the network settings, so {{left}} is unchanged. Click Fix to try again, or change it yourself in System Settings > Network",
+    "manual": "MoonSage cannot restore {{left}} automatically. Please change it yourself in System Settings > Network",
+    "cancelled": "Nothing changed: the password prompt was cancelled. Click Fix again to restore.",
+    "notNeeded": "The proxy core is running and manages the proxy and DNS, so there is nothing to fix",
+    "skipped": "Nothing changed: the proxy core was running when you authenticated, so it manages the proxy and DNS"
+  },
+  "punct": {
+    "list": ", ",
+    "label": ": ",
+    "clause": "; ",
+    "gap": " "
+  },
+  "update": {
+    "mirror": "Update-Spiegel",
+    "mirrorTip": "Optional, für Netze ohne Zugriff auf GitHub: eine https-Basis-URL mit denselben Dateien wie das GitHub-Release (inklusive latest.json). Sie wird zuerst versucht, danach GitHub; Updates werden in jedem Fall per Signatur geprüft.",
+    "mirrorInvalid": "Der Update-Spiegel muss mit https:// beginnen und darf weder ?, # noch Zugangsdaten enthalten"
+  }
+}

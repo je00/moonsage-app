@@ -1,4 +1,4 @@
-use crate::{config::Config, singleton, utils::dirs};
+use crate::{config::Config, moonsage::update_sources, singleton, utils::dirs};
 use anyhow::{Context as _, Result};
 use chrono::Utc;
 use clash_verge_logging::{Type, logging};
@@ -127,6 +127,18 @@ impl SilentUpdater {
     }
 }
 
+fn updater_config(app_handle: &tauri::AppHandle) -> Result<tauri_plugin_updater::Config> {
+    Ok(serde_json::from_value(
+        app_handle
+            .config()
+            .plugins
+            .0
+            .get("updater")
+            .cloned()
+            .context("updater is not configured")?,
+    )?)
+}
+
 /// The cache directory is user-writable and feeds an elevated installer, so it is re-verified
 /// with the same rules `Update::download` applies.
 fn verify_signature(app_handle: &tauri::AppHandle, bytes: &[u8], signature: &str, version: &str) -> Result<()> {
@@ -137,15 +149,7 @@ fn verify_signature(app_handle: &tauri::AppHandle, bytes: &[u8], signature: &str
             base64::engine::general_purpose::STANDARD.decode(value)?,
         )?)
     };
-    let config: tauri_plugin_updater::Config = serde_json::from_value(
-        app_handle
-            .config()
-            .plugins
-            .0
-            .get("updater")
-            .cloned()
-            .context("updater is not configured")?,
-    )?;
+    let config = updater_config(app_handle)?;
 
     let public_key = minisign_verify::PublicKey::decode(&decode(&config.pubkey)?)?;
     let signature = minisign_verify::Signature::decode(&decode(signature)?)?;
@@ -174,35 +178,6 @@ pub fn is_build_to_stable(current: &str, remote: &str) -> bool {
     !build.is_empty() && !base.contains('-') && base == remote.trim_start_matches('v')
 }
 
-/// Compares numeric version components after stripping version suffixes.
-fn version_lte(a: &str, b: &str) -> bool {
-    let parse = |v: &str| -> Vec<u64> {
-        v.trim_start_matches('v')
-            .split(['-', '+'])
-            .next()
-            .unwrap_or("0")
-            .split('.')
-            .filter_map(|part| part.parse::<u64>().ok())
-            .collect()
-    };
-
-    let a_parts = parse(a);
-    let b_parts = parse(b);
-    let len = a_parts.len().max(b_parts.len());
-
-    for i in 0..len {
-        let av = a_parts.get(i).copied().unwrap_or(0);
-        let bv = b_parts.get(i).copied().unwrap_or(0);
-        if av < bv {
-            return true;
-        }
-        if av > bv {
-            return false;
-        }
-    }
-    true // equal
-}
-
 /// Maps UI language to one of the three NSIS translations, defaulting to English.
 #[cfg(target_os = "windows")]
 fn nsis_language_id(app_language: &str) -> &'static str {
@@ -228,29 +203,13 @@ pub enum DownloadEvent {
     Finished,
 }
 
-const MIRRORS: [&str; 2] = ["https://update.hwdns.net/", "https://gh-proxy.org/"];
 /// A source delivering less than this per window is dropped for the next one.
 const MIN_PROGRESS: u64 = 1024 * 1024;
 const PROGRESS_WINDOW: Duration = Duration::from_secs(30);
 
-/// The manifest's URL, then the other mirror, then GitHub itself.
+/// MoonSage：只从清单给的地址下，不走上游用的第三方镜像。
 fn download_sources(url: &tauri::Url) -> Vec<tauri::Url> {
-    let origin = MIRRORS
-        .iter()
-        .find_map(|mirror| url.as_str().strip_prefix(mirror))
-        .unwrap_or(url.as_str());
-    let mut sources = vec![url.clone()];
-    if origin.starts_with("https://github.com/") {
-        let candidates = MIRRORS.iter().map(|mirror| format!("{mirror}{origin}"));
-        for candidate in candidates.chain([origin.to_owned()]) {
-            if let Ok(candidate) = tauri::Url::parse(&candidate)
-                && !sources.contains(&candidate)
-            {
-                sources.push(candidate);
-            }
-        }
-    }
-    sources
+    vec![url.clone()]
 }
 
 /// Tries every source with a throughput floor, then again stopping only on a stall, so a link
@@ -310,18 +269,70 @@ async fn download_from(
     }
 }
 
-impl SilentUpdater {
-    /// Checks the server; Windows receives `/LANG` to suppress the NSIS language dialog,
-    /// see `packages/windows/installer.nsi`.
-    async fn check(app_handle: &tauri::AppHandle) -> Result<Option<Update>> {
+/// MoonSage：问更新的那组地址（设置里的镜像排最前）和怎么问其中一个（`moonsage::update_sources`）。
+struct Sources {
+    endpoints: Vec<tauri::Url>,
+    /// Windows receives `/LANG` to suppress the NSIS language dialog, see `packages/windows/installer.nsi`.
+    #[cfg(target_os = "windows")]
+    installer_arg: String,
+}
+
+impl Sources {
+    async fn new(app_handle: &tauri::AppHandle) -> Result<Self> {
+        let verge = Config::verge().await.latest_arc();
+        let mirror = update_sources::mirror_endpoint(verge.update_mirror.as_deref().unwrap_or_default())
+            .unwrap_or_else(|e| {
+                logging!(warn, Type::System, "Ignoring update mirror: {e:#}");
+                None
+            });
+        Ok(Self {
+            endpoints: update_sources::endpoints(mirror, &updater_config(app_handle)?.endpoints),
+            #[cfg(target_os = "windows")]
+            installer_arg: {
+                let lang_id = nsis_language_id(&clash_verge_i18n::current_language(verge.language.as_deref()));
+                format!("/LANG={lang_id}")
+            },
+        })
+    }
+
+    async fn check_one(&self, app_handle: &tauri::AppHandle, url: tauri::Url) -> Result<Option<Update>> {
         let updater_builder = app_handle.updater_builder();
         #[cfg(target_os = "windows")]
-        let updater_builder = {
-            let verge_lang = Config::verge().await.latest_arc().language.clone();
-            let lang_id = nsis_language_id(&clash_verge_i18n::current_language(verge_lang.as_deref()));
-            updater_builder.installer_arg(format!("/LANG={lang_id}"))
-        };
-        Ok(updater_builder.build()?.check().await?)
+        let updater_builder = updater_builder.installer_arg(self.installer_arg.clone());
+        Ok(updater_builder.endpoints(vec![url])?.build()?.check().await?)
+    }
+
+    /// The first source offering an update `want` accepts, with its index.
+    async fn offer(
+        &self,
+        app_handle: &tauri::AppHandle,
+        want: impl Fn(&Update) -> bool,
+    ) -> Result<Option<(usize, Update)>> {
+        update_sources::next_offer(&self.endpoints, 0, want, &mut |url| self.check_one(app_handle, url)).await
+    }
+
+    /// Downloads the offered installer, moving on to later sources offering the same version.
+    async fn download(
+        &self,
+        app_handle: &tauri::AppHandle,
+        offer: (usize, Update),
+        on_event: &(impl Fn(DownloadEvent) + Sync),
+    ) -> Result<(Update, Vec<u8>)> {
+        update_sources::download_any(
+            &self.endpoints,
+            offer,
+            |url| self.check_one(app_handle, url),
+            |update| async move { download(&update, on_event).await },
+        )
+        .await
+    }
+}
+
+impl SilentUpdater {
+    /// Checks the servers one at a time, the mirror from settings first (`moonsage::update_sources`).
+    pub(crate) async fn check(app_handle: &tauri::AppHandle) -> Result<Option<Update>> {
+        let sources = Sources::new(app_handle).await?;
+        Ok(sources.offer(app_handle, |_| true).await?.map(|(_, update)| update))
     }
 
     async fn install(update: Update, bytes: Vec<u8>) -> Result<()> {
@@ -344,7 +355,7 @@ impl SilentUpdater {
 
         let cached_version = &meta.version;
 
-        if !is_build_to_stable(current_version, cached_version) && version_lte(cached_version, current_version) {
+        if update_sources::cache_is_stale(current_version, cached_version) {
             logging!(
                 info,
                 Type::System,
@@ -456,15 +467,15 @@ impl SilentUpdater {
         version: &str,
         on_event: impl Fn(DownloadEvent) + Sync,
     ) -> Result<(Update, Vec<u8>)> {
-        let update = Self::check(app_handle)
+        let sources = Sources::new(app_handle).await?;
+        let offer = sources
+            .offer(app_handle, |update| update.version == version)
             .await?
-            .filter(|update| update.version == version)
             .with_context(|| format!("v{version} is no longer offered"))?;
-        let bytes = match Self::verified_cache(app_handle, &update) {
-            Some(bytes) => bytes,
-            None => download(&update, on_event).await?,
-        };
-        Ok((update, bytes))
+        match Self::verified_cache(app_handle, &offer.1) {
+            Some(bytes) => Ok((offer.1, bytes)),
+            None => sources.download(app_handle, offer, &on_event).await,
+        }
     }
 
     pub fn cancel_download(&self) {
@@ -610,16 +621,16 @@ impl SilentUpdater {
 
         logging!(info, Type::System, "Silent updater: checking for updates...");
 
-        let updater = app_handle.updater()?;
-        let update = match updater.check().await {
-            Ok(Some(update)) => update,
+        let sources = Sources::new(app_handle).await?;
+        let (index, update) = match sources.offer(app_handle, |_| true).await {
+            Ok(Some(offer)) => offer,
             Ok(None) => {
                 logging!(info, Type::System, "Silent updater: no update available");
                 return Ok(());
             }
             Err(e) => {
                 logging!(warn, Type::System, "Silent updater: check failed: {e}");
-                return Err(e.into());
+                return Err(e);
             }
         };
 
@@ -646,14 +657,14 @@ impl SilentUpdater {
         } else {
             logging!(info, Type::System, "Silent updater: downloading v{version}...");
             let downloaded = tokio::select! {
-                bytes = download(&update, |_| {}) => Some(bytes),
+                got = sources.download(app_handle, (index, update), &|_| {}) => Some(got),
                 () = cancel.cancelled() => None,
             };
-            let Some(bytes) = downloaded else {
+            let Some(got) = downloaded else {
                 logging!(info, Type::System, "Silent updater: download cancelled");
                 return Ok(());
             };
-            let bytes = bytes?;
+            let (_, bytes) = got?;
             logging!(info, Type::System, "Silent updater: download complete");
             Self::write_cache(&bytes, &version)?;
         }

@@ -173,6 +173,13 @@ where
     first_failure([("global proxy", global), ("PAC", pac)])
 }
 
+/// MoonSage（Z8i）：关代理前绕过列表还是空的，就用设置里的补上（见 reset_sysproxy）。
+fn fill_empty_bypass(sys: &mut Sysproxy, configured: Option<std::string::String>) {
+    if let Some(bypass) = configured.filter(|_| sys.bypass.is_empty()) {
+        sys.bypass = bypass;
+    }
+}
+
 /// Treats a missing network service as a completed disable: with nothing to write to, the
 /// requested "no proxy" state already holds.
 ///
@@ -287,7 +294,8 @@ async fn get_bypass() -> String {
     let use_default = verge.use_default_bypass.unwrap_or(true);
     let custom_bypass = verge.system_proxy_bypass.as_deref().unwrap_or("");
 
-    format_bypass(use_default, custom_bypass)
+    // MoonSage：内网名字、在家名字、AWG 网段放最前（Z8d 方案 决定 3、审查低 4）
+    crate::moonsage::autocfg::bypass_with_extra(&format_bypass(use_default, custom_bypass), BYPASS_SEPARATOR).into()
 }
 
 singleton!(Sysopt, SYSOPT);
@@ -542,12 +550,20 @@ impl Sysopt {
         let _lock = self.update_lock.lock().await;
         let _guard_operation = self.guard_operation_lock.lock().await;
         let drained = self.stop_proxy_guard_locked().await;
+        // MoonSage（Z8i）：macOS 服务模式下代理是服务写的，这份从没照设置填过，绕过列表是空串；
+        // 退出时服务没了改走这里关，networksetup 收到空的绕过列表报用法错（z8-mac 实测）。只在空的时候读设置补上。
+        let configured_bypass = if self.inner_proxy.read().0.bypass.is_empty() {
+            Some(get_bypass().await.to_string())
+        } else {
+            None
+        };
 
         // 直接关闭所有代理
         let (sys, auto) = {
             let (sys, auto) = &mut *self.inner_proxy.write();
             sys.enable = false;
             auto.enable = false;
+            fill_empty_bypass(sys, configured_bypass);
             (sys.clone(), auto.clone())
         };
 
@@ -582,6 +598,19 @@ mod tests {
 
     #[cfg(target_os = "macos")]
     use super::skip_without_network_service;
+
+    // MoonSage（Z8i 审查低 9）：服务模式下从没填过的绕过列表补上设置里的；已经有的不动
+    #[test]
+    fn reset_fills_only_an_empty_bypass() {
+        let mut sys = Sysproxy::default();
+        super::fill_empty_bypass(&mut sys, Some("localhost,127.0.0.1".into()));
+        assert_eq!(sys.bypass, "localhost,127.0.0.1");
+        super::fill_empty_bypass(&mut sys, Some("other".into()));
+        assert_eq!(sys.bypass, "localhost,127.0.0.1");
+        let mut sys = Sysproxy::default();
+        super::fill_empty_bypass(&mut sys, None);
+        assert_eq!(sys.bypass, "");
+    }
 
     #[cfg(target_os = "macos")]
     #[test]

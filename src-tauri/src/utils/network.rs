@@ -84,6 +84,15 @@ impl NetworkManager {
 
         builder = builder.default_headers(default_headers);
 
+        // MoonSage（Z8e 决定 9）：测试包才多信 ~/moonsage-test/ca.pem（测试机前门的自签 CA），正式包编不进这一段
+        #[cfg(feature = "moonsage-e2e")]
+        if let Some(ca) = crate::moonsage::enroll::test_ca()
+            && let Ok(pem) = std::fs::read(ca)
+            && let Ok(cert) = reqwest::Certificate::from_pem(&pem)
+        {
+            builder = builder.add_root_certificate(cert);
+        }
+
         // SSL/TLS
         if accept_invalid_certs {
             builder = builder

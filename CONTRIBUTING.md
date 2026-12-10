@@ -1,6 +1,6 @@
 # CONTRIBUTING
 
-Thank you for your interest in contributing to **Clash Verge Rev**! This guide provides instructions to help you set up your development environment and start contributing effectively.
+Thank you for your interest in contributing to **MoonSage Desktop**, a GPL-3.0 fork of [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev) built for [MoonSage](https://github.com/je00/moonsage). Upstream modifications are recorded in [MOONSAGE-CHANGES.md](MOONSAGE-CHANGES.md).
 
 ## Internationalization (i18n)
 
@@ -19,146 +19,67 @@ To make sure your contribution is assessed fairly:
 - **Do not pad with tests or defensive code.** New tests are not expected by default. Add them only when the linked issue calls for them, keep them minimal, and explain in the pull request why each is necessary; speculative error handling and coverage of hypothetical failure modes inflate the diff without adding value.
 - **Disclose AI automation.** If an AI agent produced or co-produced the change, end the pull request body with the model and effort level (for example, `Assisted by: GPT-5.6 High`; effort is optional when your tool does not report it). The PR template intentionally omits this footer; agents add it themselves. Disclosure is transparency only — it does not affect how the change is assessed.
 
-If your pull request receives an `ai-slop` label, the fastest way to clear it is substantive: link (or ask us to create) the underlying issue, narrow the scope, or push implementation changes that respond to review feedback. Editing the pull request description alone does not change the assessment.
-
 ## Development Setup
-
-Before contributing, you need to set up your development environment. Follow the steps below carefully.
 
 ### Prerequisites
 
-1. **Install Rust and Node.js**  
-   Follow the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your operating system. Use the Node.js version in [`.tool-versions`](.tool-versions); [`rust-toolchain.toml`](rust-toolchain.toml) selects the Rust version and required components when you run Cargo from this repository.
+1. **Install Rust and Node.js**: Follow the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your OS. Match the Node.js version in [`.tool-versions`](.tool-versions); [`rust-toolchain.toml`](rust-toolchain.toml) selects the Rust toolchain automatically.
+2. **Enable pnpm** (matching `packageManager` in [`package.json`](package.json)):
+   ```bash
+   npm install --global corepack
+   corepack enable
+   ```
+3. **Ubuntu/Debian system packages** (Linux only):
+   ```bash
+   sudo apt-get install -y libxslt1.1 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+   ```
+4. **Windows**: Ensure Rust (`x86_64-pc-windows-msvc`), Node.js, and GNU `patch` are in `PATH`.
 
-### Windows Users
-
-> [!NOTE]  
-> **Windows ARM users must also install [LLVM](https://github.com/llvm/llvm-project/releases) (including clang) and set the corresponding environment variables.**  
-> The `ring` crate depends on `clang` when building on Windows ARM.
-
-Additional steps for Windows:
-
-- Ensure Rust and Node.js are added to your system `PATH`.
-
-- Install the GNU `patch` tool.
-
-- Use the MSVC toolchain for Rust:
+### Install Dependencies & Prebuild
 
 ```bash
-rustup target add x86_64-pc-windows-msvc
-rustup set default-host x86_64-pc-windows-msvc
-```
-
-### Install Node.js Package Manager
-
-[Corepack is no longer bundled with Node.js starting with Node.js 25](https://nodejs.org/api/corepack.html). Install it globally if it is not already available, then enable it:
-
-```bash
-npm install --global corepack
-corepack enable
-```
-
-Run pnpm from this repository so Corepack selects the version pinned by `packageManager` in [`package.json`](package.json).
-
-### Install Project Dependencies
-
-Node.js dependencies:
-
-```bash
-pnpm install --frozen-lockfile
-```
-
-Ubuntu-only system packages:
-
-```bash
-sudo apt-get install -y libxslt1.1 libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-```
-
-### Download the Mihomo Core Binary (Automatic)
-
-```bash
+HUSKY=0 pnpm install --frozen-lockfile
 pnpm run prebuild
-pnpm run prebuild --force  # Re-download and overwrite Mihomo core and service binaries
 ```
 
-### Prepare the Development Service Source
+`pnpm dev` builds the vendored privileged service from [`crates/clash-verge-service-ipc`](crates/clash-verge-service-ipc) and starts the desktop app. For frontend-only work, use `pnpm web:dev`.
 
-`pnpm dev` builds the development service from a sibling checkout of [`clash-verge-service-ipc`](https://github.com/clash-verge-rev/clash-verge-service-ipc). The binaries downloaded by `pnpm prebuild` do not replace this source checkout.
+## Running Checks & Tests
 
-Check the `clash_verge_service_ipc` dependency in [`src-tauri/Cargo.toml`](src-tauri/Cargo.toml), then clone the service repository alongside `clash-verge-rev` and check out the matching tag. If the sibling directory already exists, reuse it and check its version rather than overwriting it. Without this checkout, `pnpm dev` fails when it tries to access `../clash-verge-service-ipc/Cargo.toml`.
-
-### Run the Development Server
-
-Run these commands from the root of `clash-verge-rev`:
+Public CI (`.github/workflows/ci.yml`) runs the following entrypoints directly on a clean checkout:
 
 ```bash
-pnpm dev           # Build the development service and start the desktop app
-pnpm dev:diff      # Alias of pnpm dev
-pnpm dev:tauri     # Run Tauri directly with the tauri-dev feature
-```
+# Frontend lint, typecheck, format, vitest (including GPL & release checks), arch/i18n/knip,
+# plus Rust fmt/clippy/tests and frontend contract bindings (macOS / local):
+scripts/moonsage-check.sh --all
 
-For frontend-only development, use `pnpm web:dev`. It does not start the Rust backend or build the development service.
-
-### Build the Project
-
-Standard build:
-
-```bash
-pnpm build
-```
-
-Fast build for testing:
-
-```bash
-pnpm build:fast
-```
-
-### Clean Build
-
-```bash
-pnpm clean
-```
-
-### Portable Version (Windows Only)
-
-```bash
-pnpm portable
-```
-
-## Contributing Your Changes
-
-### Before Committing
-
-**Code quality checks:**
-
-```bash
-# Rust backend
-cargo clippy-all
-# Frontend
+# Individual frontend checks:
 pnpm lint
+pnpm typecheck
+pnpm format:check
+pnpm test
+pnpm gen:contract --check
 ```
 
-**Code formatting:**
+On Linux (`ubuntu-24.04` / `debian-13`), you can run the Linux Rust clippy & test suite against an archived tree copy:
 
 ```bash
-# Rust backend
-cargo fmt
-# Frontend
-pnpm format
+tree="$(mktemp -d)"
+git archive HEAD | tar -x -C "$tree"
+bash "$tree/scripts/moonsage-check-linux.sh" "$tree" 1
 ```
 
-### Signing your commit
+### GPL Attribution Rules
 
-Signed commits are required to verify authorship and ensure your contributions can be merged. Reference signing-commits [here](https://docs.github.com/en/authentication/managing-commit-signature-verification/signing-commits).
+- Every newly added code file (`.rs`, `.ts`, `.tsx`, `.mjs`) outside `testdata/` and `crates/clash-verge-service-ipc/` must include `SPDX-License-Identifier: GPL-3.0-only` within its first 3 lines.
+- Whenever you modify, rename, or delete an upstream Clash Verge Rev or `clash-verge-service-ipc` file, regenerate the GPL change notices before committing:
+  ```bash
+  node scripts/moonsage-changes.mjs
+  ```
+- `pnpm test` (`tests/moonsage/gpl.test.ts`) verifies both SPDX headers and `MOONSAGE-CHANGES.md` accuracy.
 
-### Submitting Your Changes
+## Submitting Your Changes
 
-1. Fork the repository.
-
-2. Create a new branch for your feature or bug fix.
-
-3. Commit your changes with clear messages and make sure it's signed.
-
-4. Push your branch and submit a pull request.
-
-We appreciate your contributions and look forward to your participation!
+1. Fork the repository and create a feature or bug-fix branch.
+2. Run the relevant checks above and ensure no private keys, tokens, or personal hostnames are committed.
+3. Submit a pull request under the **GPL-3.0** license.

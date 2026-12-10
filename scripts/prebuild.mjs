@@ -8,9 +8,19 @@ import zlib from 'node:zlib'
 import AdmZip from 'adm-zip'
 import { glob } from 'glob'
 import { HttpsProxyAgent } from 'https-proxy-agent'
-import { extract } from 'tar'
 
-import { resolveServiceRelease } from './service-release.mjs'
+import {
+  bundlePin,
+  ENABLE_LOOPBACK,
+  SIMPLE_SC,
+  forgetCheckCopy,
+  mihomoPin,
+  mihomoUrl,
+  requireSha256,
+  resolveMoonsageBundle,
+  sha256,
+  sidecarCoreName,
+} from './moonsage-prebuild.mjs'
 import { log_debug, log_error, log_info, log_success } from './utils.mjs'
 
 /** Prepares platform resources, caching versions and unchanged files unless `--force` is used. */
@@ -159,142 +169,49 @@ async function updateHashCache(targetPath) {
   }
 }
 
-// Mihomo release maps
-const META_ALPHA_VERSION_URL =
-  'https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha/version.txt'
-const META_ALPHA_URL_PREFIX = `https://github.com/MetaCubeX/mihomo/releases/download/Prerelease-Alpha`
-let META_ALPHA_VERSION
+// Mihomo：MoonSage 钉住的正式版（版本和 sha256 在 moonsage-prebuild.mjs），不问 latest，不带 alpha（Z8g 方案第一节 5）
+// Linux 上叫 moonsage-mihomo（92 E6，sidecarCoreName）
+const MIHOMO_SIDECAR = path.join(
+  SIDECAR_DIR,
+  `${sidecarCoreName(platform)}-${SIDECAR_HOST}${platform === 'win32' ? '.exe' : ''}`,
+)
 
-const META_VERSION_URL =
-  'https://github.com/MetaCubeX/mihomo/releases/latest/download/version.txt'
-const META_URL_PREFIX = `https://github.com/MetaCubeX/mihomo/releases/download`
-let META_VERSION
-
-const META_ALPHA_MAP = {
-  'win32-x64': 'mihomo-windows-amd64-v2',
-  'win32-ia32': 'mihomo-windows-386',
-  'win32-arm64': 'mihomo-windows-arm64',
-  'darwin-x64': 'mihomo-darwin-amd64-v1-go122',
-  'darwin-arm64': 'mihomo-darwin-arm64-go122',
-  'linux-x64': 'mihomo-linux-amd64-v2',
-  'linux-ia32': 'mihomo-linux-386',
-  'linux-arm64': 'mihomo-linux-arm64',
-  'linux-arm': 'mihomo-linux-armv7',
-  'linux-riscv64': 'mihomo-linux-riscv64',
-  'linux-loong64': 'mihomo-linux-loong64',
-}
-
-const META_MAP = {
-  'win32-x64': 'mihomo-windows-amd64-v2',
-  'win32-ia32': 'mihomo-windows-386',
-  'win32-arm64': 'mihomo-windows-arm64',
-  'darwin-x64': 'mihomo-darwin-amd64-v2-go122',
-  'darwin-arm64': 'mihomo-darwin-arm64-go122',
-  'linux-x64': 'mihomo-linux-amd64-v2',
-  'linux-ia32': 'mihomo-linux-386',
-  'linux-arm64': 'mihomo-linux-arm64',
-  'linux-arm': 'mihomo-linux-armv7',
-  'linux-riscv64': 'mihomo-linux-riscv64',
-  'linux-loong64': 'mihomo-linux-loong64',
-}
-
-// Release discovery
-async function getLatestAlphaVersion() {
-  if (!FORCE) {
-    const cached = await getCachedVersion('META_ALPHA_VERSION')
-    if (cached) {
-      META_ALPHA_VERSION = cached
-      return
-    }
+async function resolveMihomo() {
+  const pin = mihomoPin(`${platform}-${arch}`)
+  if (
+    !FORCE &&
+    fs.existsSync(MIHOMO_SIDECAR) &&
+    sha256(await fsp.readFile(MIHOMO_SIDECAR)) === pin.binarySha256
+  ) {
+    log_success('"verge-mihomo" already exists and matches the pin')
+    return
   }
-  const options = {}
-  const httpProxy =
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy
-  if (httpProxy) options.agent = new HttpsProxyAgent(httpProxy)
-
+  const url = mihomoUrl(`${platform}-${arch}`)
+  const tempDir = path.join(TEMP_DIR, 'verge-mihomo')
+  const archive = path.join(tempDir, path.basename(url))
   try {
-    const response = await fetch(META_ALPHA_VERSION_URL, {
-      ...options,
-      method: 'GET',
-    })
-    if (!response.ok)
-      throw new Error(
-        `Failed to fetch ${META_ALPHA_VERSION_URL}: ${response.status}`,
-      )
-    META_ALPHA_VERSION = (await response.text()).trim()
-    log_info(`Latest alpha version: ${META_ALPHA_VERSION}`)
-    await setCachedVersion('META_ALPHA_VERSION', META_ALPHA_VERSION)
+    await downloadFile(url, archive)
+    const packed = await fsp.readFile(archive)
+    requireSha256(
+      packed,
+      pin.archiveSha256,
+      `mihomo 压缩包 ${path.basename(url)}`,
+    )
+    // gz 是单个二进制压的；zip（Windows）里取钉住的那个文件（Z9c）
+    const bin =
+      pin.ext === 'zip'
+        ? new AdmZip(packed).getEntry(pin.member)?.getData()
+        : zlib.gunzipSync(packed)
+    if (!bin) throw new Error(`mihomo 压缩包里没有 ${pin.member}`)
+    requireSha256(bin, pin.binarySha256, 'mihomo 二进制')
+    await fsp.mkdir(SIDECAR_DIR, { recursive: true })
+    await fsp.writeFile(MIHOMO_SIDECAR, bin, { mode: 0o755 })
+    log_success(`mihomo pinned: ${url}`)
   } catch (err) {
-    log_error('Error fetching latest alpha version:', err.message)
-    process.exit(1)
-  }
-}
-
-async function getLatestReleaseVersion() {
-  if (!FORCE) {
-    const cached = await getCachedVersion('META_VERSION')
-    if (cached) {
-      META_VERSION = cached
-      return
-    }
-  }
-  const options = {}
-  const httpProxy =
-    process.env.HTTP_PROXY ||
-    process.env.http_proxy ||
-    process.env.HTTPS_PROXY ||
-    process.env.https_proxy
-  if (httpProxy) options.agent = new HttpsProxyAgent(httpProxy)
-
-  try {
-    const response = await fetch(META_VERSION_URL, {
-      ...options,
-      method: 'GET',
-    })
-    if (!response.ok)
-      throw new Error(`Failed to fetch ${META_VERSION_URL}: ${response.status}`)
-    META_VERSION = (await response.text()).trim()
-    log_info(`Latest release version: ${META_VERSION}`)
-    await setCachedVersion('META_VERSION', META_VERSION)
-  } catch (err) {
-    log_error('Error fetching latest release version:', err.message)
-    process.exit(1)
-  }
-}
-
-if (!META_MAP[`${platform}-${arch}`]) {
-  throw new Error(`clash meta unsupported platform "${platform}-${arch}"`)
-}
-if (!META_ALPHA_MAP[`${platform}-${arch}`]) {
-  throw new Error(`clash meta alpha unsupported platform "${platform}-${arch}"`)
-}
-
-function clashMetaAlpha() {
-  const name = META_ALPHA_MAP[`${platform}-${arch}`]
-  const isWin = platform === 'win32'
-  const urlExt = isWin ? 'zip' : 'gz'
-  return {
-    name: 'verge-mihomo-alpha',
-    targetFile: `verge-mihomo-alpha-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
-    exeFile: `${name}${isWin ? '.exe' : ''}`,
-    zipFile: `${name}-${META_ALPHA_VERSION}.${urlExt}`,
-    downloadURL: `${META_ALPHA_URL_PREFIX}/${name}-${META_ALPHA_VERSION}.${urlExt}`,
-  }
-}
-
-function clashMeta() {
-  const name = META_MAP[`${platform}-${arch}`]
-  const isWin = platform === 'win32'
-  const urlExt = isWin ? 'zip' : 'gz'
-  return {
-    name: 'verge-mihomo',
-    targetFile: `verge-mihomo-${SIDECAR_HOST}${isWin ? '.exe' : ''}`,
-    exeFile: `${name}${isWin ? '.exe' : ''}`,
-    zipFile: `${name}-${META_VERSION}.${urlExt}`,
-    downloadURL: `${META_URL_PREFIX}/${META_VERSION}/${name}-${META_VERSION}.${urlExt}`,
+    await fsp.rm(MIHOMO_SIDECAR, { force: true })
+    throw err
+  } finally {
+    await fsp.rm(tempDir, { recursive: true, force: true })
   }
 }
 
@@ -342,94 +259,6 @@ async function downloadFile(url, outPath) {
   log_success(`download finished: ${url}`)
 }
 
-async function resolveSidecar(binInfo) {
-  const { name, targetFile, zipFile, exeFile, downloadURL } = binInfo
-  const sidecarPath = path.join(SIDECAR_DIR, targetFile)
-  await fsp.mkdir(SIDECAR_DIR, { recursive: true })
-
-  if (!FORCE && fs.existsSync(sidecarPath)) {
-    log_success(`"${name}" already exists, skipping download`)
-    return
-  }
-
-  const tempDir = path.join(TEMP_DIR, name)
-  const tempZip = path.join(tempDir, zipFile)
-  const tempExe = path.join(tempDir, exeFile)
-  await fsp.mkdir(tempDir, { recursive: true })
-
-  try {
-    if (!fs.existsSync(tempZip)) {
-      await downloadFile(downloadURL, tempZip)
-    }
-
-    if (zipFile.endsWith('.zip')) {
-      const zip = new AdmZip(tempZip)
-      zip.getEntries().forEach((entry) => {
-        log_debug(`"${name}" entry: ${entry.entryName}`)
-      })
-      zip.extractAllTo(tempDir, true)
-      if (fs.existsSync(tempExe)) {
-        await fsp.rename(tempExe, sidecarPath)
-      } else {
-        const files = await fsp.readdir(tempDir)
-        const candidate = files.find(
-          (f) =>
-            f === path.basename(exeFile) ||
-            f.endsWith('.exe') ||
-            !f.includes('.'),
-        )
-        if (!candidate)
-          throw new Error(`Expected binary not found in ${tempDir}`)
-        await fsp.rename(path.join(tempDir, candidate), sidecarPath)
-      }
-      if (platform !== 'win32') await fsp.chmod(sidecarPath, 0o755)
-      log_success(`unzip finished: "${name}"`)
-    } else if (zipFile.endsWith('.tgz')) {
-      await extract({ cwd: tempDir, file: tempZip })
-      const files = await fsp.readdir(tempDir)
-      log_debug(`"${name}" extracted files:`, files)
-      let extracted = files.find(
-        (f) =>
-          f === path.basename(exeFile) ||
-          f.startsWith('虚空终端-') ||
-          !f.includes('.'),
-      )
-      if (!extracted) extracted = files[0]
-      if (!extracted) throw new Error(`Expected file not found in ${tempDir}`)
-      await fsp.rename(path.join(tempDir, extracted), sidecarPath)
-      await fsp.chmod(sidecarPath, 0o755)
-      log_success(`tgz processed: "${name}"`)
-    } else {
-      const readStream = fs.createReadStream(tempZip)
-      const writeStream = fs.createWriteStream(sidecarPath)
-      await new Promise((resolve, reject) => {
-        readStream
-          .pipe(zlib.createGunzip())
-          .on('error', (e) => {
-            log_error(`gunzip error for ${name}:`, e.message)
-            reject(e)
-          })
-          .pipe(writeStream)
-          .on('finish', () => {
-            if (platform !== 'win32')
-              execFileSync('chmod', ['755', sidecarPath])
-            resolve()
-          })
-          .on('error', (e) => {
-            log_error(`write stream error for ${name}:`, e.message)
-            reject(e)
-          })
-      })
-      log_success(`gz binary processed: "${name}"`)
-    }
-  } catch (err) {
-    await fsp.rm(sidecarPath, { recursive: true, force: true })
-    throw err
-  } finally {
-    await fsp.rm(tempDir, { recursive: true, force: true })
-  }
-}
-
 async function resolveResource(binInfo) {
   const { file, downloadURL, localPath, dir } = binInfo
   const baseDir = dir ?? RESOURCES_DIR
@@ -464,9 +293,9 @@ async function resolveResource(binInfo) {
 }
 
 // Windows NSIS plugin
+// MoonSage（Z9c 审查低 9）：zip 和 DLL 都钉 sha256（数在 moonsage-prebuild.mjs 的 SIMPLE_SC），不对就停；只认 SimpleSC.dll
 const resolvePlugin = async () => {
-  const url =
-    'https://nsis.sourceforge.io/mediawiki/images/e/ef/NSIS_Simple_Service_Plugin_Unicode_1.30.zip'
+  const url = SIMPLE_SC.url
   const tempDir = path.join(TEMP_DIR, 'SimpleSC')
   const tempZip = path.join(
     tempDir,
@@ -477,32 +306,36 @@ const resolvePlugin = async () => {
   const pluginPath = path.join(pluginDir, 'SimpleSC.dll')
   await fsp.mkdir(pluginDir, { recursive: true })
   await fsp.mkdir(tempDir, { recursive: true })
-  if (!FORCE && fs.existsSync(pluginPath)) return
+  if (
+    !FORCE &&
+    fs.existsSync(pluginPath) &&
+    sha256(await fsp.readFile(pluginPath)) === SIMPLE_SC.dllSha256
+  ) {
+    log_success('"SimpleSC.dll" already exists and matches the pin')
+    return
+  }
   try {
-    if (!fs.existsSync(tempZip)) {
-      await downloadFile(url, tempZip)
-    }
+    await downloadFile(url, tempZip)
+    requireSha256(
+      await fsp.readFile(tempZip),
+      SIMPLE_SC.zipSha256,
+      'NSIS_Simple_Service_Plugin_Unicode_1.30.zip',
+    )
     const zip = new AdmZip(tempZip)
     zip
       .getEntries()
       .forEach((entry) => void log_debug(`"SimpleSC" entry`, entry.entryName))
     zip.extractAllTo(tempDir, true)
-    if (fs.existsSync(tempDll)) {
-      await fsp.cp(tempDll, pluginPath, { recursive: true, force: true })
-      log_success(`unzip finished: "SimpleSC"`)
-    } else {
-      const files = await fsp.readdir(tempDir)
-      const dll = files.find((f) => f.toLowerCase().endsWith('.dll'))
-      if (dll) {
-        await fsp.cp(path.join(tempDir, dll), pluginPath, {
-          recursive: true,
-          force: true,
-        })
-        log_success(`unzip finished: "SimpleSC" (found ${dll})`)
-      } else {
-        throw new Error('SimpleSC.dll not found in zip')
-      }
+    if (!fs.existsSync(tempDll)) {
+      throw new Error('SimpleSC.dll not found in zip')
     }
+    requireSha256(
+      await fsp.readFile(tempDll),
+      SIMPLE_SC.dllSha256,
+      'SimpleSC.dll',
+    )
+    await fsp.cp(tempDll, pluginPath, { recursive: true, force: true })
+    log_success(`unzip finished: "SimpleSC"`)
   } finally {
     await fsp.rm(tempDir, { recursive: true, force: true })
   }
@@ -510,11 +343,7 @@ const resolvePlugin = async () => {
 
 // Service executable permissions
 const resolveServicePermission = async () => {
-  const serviceExecutables = [
-    'clash-verge-service*',
-    'clash-verge-service-install*',
-    'clash-verge-service-uninstall*',
-  ]
+  const serviceExecutables = ['moonsage-service*']
   const hashCache = await loadHashCache()
   let hasChanges = false
 
@@ -545,10 +374,11 @@ const resolveServicePermission = async () => {
 }
 
 // Other resources
+// MoonSage：特权服务派生进本仓库（crates/clash-verge-service-ipc），改了名，只从源码编（Z8g 方案第一节 1、3）
 const SERVICE_BINARIES = [
-  'clash-verge-service',
-  'clash-verge-service-install',
-  'clash-verge-service-uninstall',
+  'moonsage-service',
+  'moonsage-service-install',
+  'moonsage-service-uninstall',
 ]
 
 function serviceFileInfo(name) {
@@ -558,19 +388,6 @@ function serviceFileInfo(name) {
     sourceFile: `${name}${ext}`,
     targetFile: `${name}${suffix}${ext}`,
   }
-}
-
-async function findExtractedFile(dir, fileName) {
-  const entries = await fsp.readdir(dir, { withFileTypes: true })
-  for (const entry of entries) {
-    const entryPath = path.join(dir, entry.name)
-    if (entry.isFile() && entry.name === fileName) return entryPath
-    if (entry.isDirectory()) {
-      const found = await findExtractedFile(entryPath, fileName)
-      if (found) return found
-    }
-  }
-  return null
 }
 
 async function resolveServiceBundle() {
@@ -590,79 +407,39 @@ async function resolveServiceBundle() {
     .split(/\r?\n/)
     .find((line) => line.trimStart().startsWith('clash_verge_service_ipc ='))
   const sourcePath = serviceDependency?.match(/\bpath\s*=\s*"([^"]+)"/)?.[1]
-  if (sourcePath) {
-    const manifest = path.resolve(cwd, 'src-tauri', sourcePath, 'Cargo.toml')
-    const targetDirectory = path.join(cwd, 'target', 'bundled-service')
-    execFileSync(
-      'cargo',
-      [
-        'build',
-        '--manifest-path',
-        manifest,
-        '--target-dir',
-        targetDirectory,
-        '--target',
-        SIDECAR_HOST,
-        '--release',
-        '--features',
-        'standalone,client',
-        '--bins',
-      ],
-      { stdio: 'inherit' },
+  if (!sourcePath) {
+    throw new Error(
+      'clash_verge_service_ipc 要是 path 依赖（crates/clash-verge-service-ipc），特权服务只从源码编',
     )
-    await fsp.mkdir(SERVICE_DIR, { recursive: true })
-    for (const { sourceFile, targetPath } of files) {
-      await fsp.copyFile(
-        path.join(targetDirectory, SIDECAR_HOST, 'release', sourceFile),
-        targetPath,
-      )
-      if (platform !== 'win32') await fsp.chmod(targetPath, 0o755)
-      await updateHashCache(targetPath)
-    }
-    return
   }
-  const { archiveFile, downloadURL } = resolveServiceRelease(
-    cargoManifest,
-    SIDECAR_HOST,
-    platform,
+  const manifest = path.resolve(cwd, 'src-tauri', sourcePath, 'Cargo.toml')
+  const targetDirectory = path.join(cwd, 'target', 'bundled-service')
+  execFileSync(
+    'cargo',
+    [
+      'build',
+      '--manifest-path',
+      manifest,
+      '--target-dir',
+      targetDirectory,
+      '--target',
+      SIDECAR_HOST,
+      '--release',
+      '--locked',
+      '--features',
+      'standalone,client',
+      '--bins',
+    ],
+    { stdio: 'inherit' },
   )
-  const tempDir = path.join(TEMP_DIR, 'clash-verge-service-ipc')
-  const tempArchive = path.join(tempDir, archiveFile)
-
-  await fsp.mkdir(tempDir, { recursive: true })
   await fsp.mkdir(SERVICE_DIR, { recursive: true })
-
-  try {
-    await downloadFile(downloadURL, tempArchive)
-
-    if (platform === 'win32') {
-      const zip = new AdmZip(tempArchive)
-      zip
-        .getEntries()
-        .forEach(
-          (entry) =>
-            void log_debug('"clash-verge-service-ipc" entry:', entry.entryName),
-        )
-      zip.extractAllTo(tempDir, true)
-    } else {
-      await extract({ cwd: tempDir, file: tempArchive })
-    }
-
-    for (const { sourceFile, targetFile, targetPath } of files) {
-      const extractedFile = await findExtractedFile(tempDir, sourceFile)
-      if (!extractedFile) {
-        throw new Error(`Expected binary ${sourceFile} not found in archive`)
-      }
-
-      await fsp.copyFile(extractedFile, targetPath)
-      if (platform !== 'win32') await fsp.chmod(targetPath, 0o755)
-      await updateHashCache(targetPath)
-      log_success(`Extracted service file: ${targetFile}`)
-    }
-
-    log_success(`service bundle finished: ${archiveFile}`)
-  } finally {
-    await fsp.rm(tempDir, { recursive: true, force: true })
+  for (const { sourceFile, targetPath } of files) {
+    await fsp.copyFile(
+      path.join(targetDirectory, SIDECAR_HOST, 'release', sourceFile),
+      targetPath,
+    )
+    if (platform !== 'win32') await fsp.chmod(targetPath, 0o755)
+    await updateHashCache(targetPath)
   }
 }
 
@@ -678,10 +455,8 @@ const CORE_HASHES_NSH = path.join(
 )
 async function resolveCoreHashes() {
   const lines = []
-  for (const [define, name] of [
-    ['MIHOMO_SHA256', 'verge-mihomo'],
-    ['MIHOMO_ALPHA_SHA256', 'verge-mihomo-alpha'],
-  ]) {
+  // MoonSage：只带正式版，不带 alpha（D8）
+  for (const [define, name] of [['MIHOMO_SHA256', 'verge-mihomo']]) {
     const sidecar = path.join(SIDECAR_DIR, `${name}-${SIDECAR_HOST}.exe`)
     const digest = createHash('sha256')
       .update(await fsp.readFile(sidecar))
@@ -712,11 +487,54 @@ const resolveGeoIP = () =>
     file: 'geoip.dat',
     downloadURL: `https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.dat`,
   })
-const resolveEnableLoopback = () =>
-  resolveResource({
-    file: 'enableLoopback.exe',
-    downloadURL: `https://github.com/Kuingsmile/uwp-tool/releases/download/latest/enableLoopback.exe`,
+// MoonSage（Z9c，D8）：钉 sha256（地址和数在 moonsage-prebuild.mjs 的 ENABLE_LOOPBACK），不对就删掉、停
+const resolveEnableLoopback = async () => {
+  const target = path.join(RESOURCES_DIR, 'enableLoopback.exe')
+  if (
+    fs.existsSync(target) &&
+    sha256(await fsp.readFile(target)) === ENABLE_LOOPBACK.sha256
+  ) {
+    log_success('"enableLoopback.exe" already exists and matches the pin')
+    return
+  }
+  try {
+    await downloadFile(ENABLE_LOOPBACK.url, target)
+    requireSha256(
+      await fsp.readFile(target),
+      ENABLE_LOOPBACK.sha256,
+      'enableLoopback.exe',
+    )
+  } catch (err) {
+    await fsp.rm(target, { force: true })
+    throw err
+  }
+}
+
+// MoonSage：App 带的 moonsaged（Z8g 方案第一节 6）。包由 moonsage 仓库 client/macos/package.sh（macOS）、
+// client/windows/package.sh（Windows，Z9c）打，路径给 MOONSAGE_PKG；照 src-tauri/moonsage-bundle.json 里这个平台钉的数
+// 核过才放进 resources/moonsage/。
+// 没给就跳过：开发构建可以不带，正式构建在 build.rs 拦。
+const resolveMoonsage = async () => {
+  const pins = JSON.parse(
+    await fsp.readFile(
+      path.join(cwd, 'src-tauri', 'moonsage-bundle.json'),
+      'utf8',
+    ),
+  )
+  const platformArch = `${platform}-${arch}`
+  const pin = bundlePin(pins, platformArch)
+  const got = await resolveMoonsageBundle({
+    pkg: process.env.MOONSAGE_PKG ?? '',
+    pin,
+    dest: path.join(RESOURCES_DIR, 'moonsage'),
+    platformArch,
   })
+  if (got === 'skipped')
+    log_info(
+      'MOONSAGE_PKG 没给：App 不带 moonsaged（开发构建可以，正式构建会在 build.rs 停下）',
+    )
+  else log_success(`moonsaged ${pin.version} bundled`)
+}
 
 const resolveSetDnsScript = () =>
   resolveResource({
@@ -730,18 +548,7 @@ const resolveUnSetDnsScript = () =>
   })
 
 const tasks = [
-  {
-    name: 'verge-mihomo-alpha',
-    func: () =>
-      getLatestAlphaVersion().then(() => resolveSidecar(clashMetaAlpha())),
-    retry: 5,
-  },
-  {
-    name: 'verge-mihomo',
-    func: () =>
-      getLatestReleaseVersion().then(() => resolveSidecar(clashMeta())),
-    retry: 5,
-  },
+  { name: 'verge-mihomo', func: resolveMihomo, retry: 5 },
   // After both sidecar tasks: it hashes what they downloaded.
   { name: 'core_hashes', func: resolveCoreHashes, retry: 1, winOnly: true },
   { name: 'plugin', func: resolvePlugin, retry: 5, winOnly: true },
@@ -762,6 +569,12 @@ const tasks = [
     retry: 5,
     unixOnly: platform === 'linux' || platform === 'darwin',
   },
+  // macOS、Windows（Z9c）、Linux（92）都带 moonsaged
+  {
+    name: 'moonsage',
+    func: resolveMoonsage,
+    retry: 1,
+  },
   {
     name: 'set_dns_script',
     func: resolveSetDnsScript,
@@ -780,6 +593,7 @@ async function runTask() {
   const task = tasks.shift()
   if (!task) return
   if (task.unixOnly && platform === 'win32') return runTask()
+  if (task.desktopOnly && platform === 'linux') return runTask()
   if (task.winOnly && platform !== 'win32') return runTask()
   if (task.macosOnly && platform !== 'darwin') return runTask()
   if (task.linuxOnly && platform !== 'linux') return runTask()
@@ -796,4 +610,6 @@ async function runTask() {
   return runTask()
 }
 
+// MoonSage（Z8j）：自己跑了 prebuild，检查脚本就别再照它的缓存换这个副本的预构建文件
+forgetCheckCopy(cwd)
 runTask()

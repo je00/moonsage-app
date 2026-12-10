@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  SPDX-License-Identifier: GPL-3.0-only
+  MoonSage 新加，2026-11（92，moonsage 仓库 docs/client/linux-desktop-方案.md E3）：App 经 pkexec 跑 moonsage 时弹的那句话。
+  setup：向导那一次，跑 deb 里那份 moonsage desktop-setup（这时 /usr/local/bin/moonsage 还没有，或是不认 desktop-setup 的旧版）。
+  run：装好以后的 /usr/local/bin/moonsage（开关断网保护、临时直连、钉线路、诊断……）。
+  三档都是 auth_admin：每次都要管理员密码（同 macOS），不用 auth_admin_keep。注解只管弹哪句话，不是安全边界：没注解的程序照样能
+  pkexec，只是走通用动作；安全靠 auth_admin。文案带这次要跑的整条命令（审查低 5：同一用户的别的进程借不了老板等着弹框的那一次）。
+  不带 .rules：放行任何人等于普通用户就能开关断网保护。
+-->
+<policyconfig>
+  <vendor>MoonSage</vendor>
+  <action id="io.github.je00.moonsage.setup">
+    <description>Set up MoonSage</description>
+    <description xml:lang="zh_CN">设置 MoonSage</description>
+    <message>MoonSage needs administrator rights to run: $(command_line)</message>
+    <message xml:lang="zh_CN">MoonSage 要以管理员身份运行：$(command_line)</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/MoonSage/resources/moonsage/moonsage</annotate>
+  </action>
+  <action id="io.github.je00.moonsage.run">
+    <description>Run a MoonSage command</description>
+    <description xml:lang="zh_CN">运行 MoonSage 命令</description>
+    <message>MoonSage needs administrator rights to run: $(command_line)</message>
+    <message xml:lang="zh_CN">MoonSage 要以管理员身份运行：$(command_line)</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/moonsage</annotate>
+  </action>
+</policyconfig>

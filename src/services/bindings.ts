@@ -8,6 +8,126 @@ export const commands = {
   /**  获取应用的运行时间（毫秒） */
   getAppUptime: () => __TAURI_INVOKE<number>('get_app_uptime'),
   exportDiagnosticInfo: () => __TAURI_INVOKE<null>('export_diagnostic_info'),
+  /**  最近一次问到的现状（后台每 2 秒问一次，这里只取缓存，不去问）。 */
+  moonsageSnapshot: () =>
+    __TAURI_INVOKE<Snapshot_Serialize>('moonsage_snapshot'),
+  /**
+   *  Linux（92 E6）：我们的虚拟网卡开着时看到的别的 mihomo 的虚拟网卡（多半是 Clash Verge 的），「内网」页状态卡报出来；
+   *  别的平台、没有时是空。只取后台每 2 秒看一次的结果。
+   */
+  moonsageTunConflict: () => __TAURI_INVOKE<string[]>('moonsage_tun_conflict'),
+  /**  最近的日志：after 之后最多 n 行。 */
+  moonsageLogs: (n: number, after: number | null) =>
+    __TAURI_INVOKE<LogLine_Serialize[]>('moonsage_logs', { n, after }),
+  /**  钉线路（三段选择）。 */
+  moonsageSetPin: (pin: Pin) =>
+    __TAURI_INVOKE<boolean>('moonsage_set_pin', { pin }),
+  /**  连接、断开内网。 */
+  moonsageSetLink: (up: boolean) =>
+    __TAURI_INVOKE<boolean>('moonsage_set_link', { up }),
+  /**  诊断：跑 sudo moonsage doctor，解析成勾叉。None 是用户点了取消。 */
+  moonsageDoctor: () =>
+    __TAURI_INVOKE<{
+      head: string
+      sections: Section[]
+      bad: number
+      warn: number
+      raw: string
+    } | null>('moonsage_doctor'),
+  moonsageConfigView: () => __TAURI_INVOKE<ConfigView>('moonsage_config_view'),
+  /**  设置页「自动配置」开关（切换的确认框在前端）。 */
+  moonsageSetAutoConfig: (on: boolean) =>
+    __TAURI_INVOKE<null>('moonsage_set_auto_config', { on }),
+  /**  手动配置下存虚拟网卡、DNS 覆写之前问一句：拿掉了哪些内网要用的（第一节 6），没有是空的。 */
+  moonsageReminders: (
+    tun: { [key in string]: JsonValue } | null,
+    dns: { [key in string]: JsonValue } | null,
+  ) => __TAURI_INVOKE<string[]>('moonsage_reminders', { tun, dns }),
+  /**  回答「这是家里的网络吗？」：弹管理员认证跑 moonsage home yes|no。false 是用户点了取消。 */
+  moonsageHomeAnswer: (yes: boolean) =>
+    __TAURI_INVOKE<boolean>('moonsage_home_answer', { yes }),
+  /**  向导要的现状：命令装了没有、登记到哪了、二维码内容（只在等批准、没作废时有）。向导开着时每 2 秒问一次。 */
+  moonsageEnrollView: () =>
+    __TAURI_INVOKE<EnrollView_Serialize>('moonsage_enroll_view'),
+  /**  向导的默认值：设备名取电脑名；前门从本机已有的订阅里认（本 App 的、Clash Verge 的），认不出让用户填。 */
+  moonsageEnrollDefaults: () =>
+    __TAURI_INVOKE<EnrollDefaults>('moonsage_enroll_defaults'),
+  /**  登记这台：弹管理员认证跑 moonsage enroll（装成待登记的服务、生成钥匙）。false 是用户点了取消。 */
+  moonsageEnrollStart: (name: string, front: string | null, panel: string) =>
+    __TAURI_INVOKE<boolean>('moonsage_enroll_start', { name, front, panel }),
+  /**  重新生成登记码（旧的作废）。 */
+  moonsageEnrollRenew: () => __TAURI_INVOKE<boolean>('moonsage_enroll_renew'),
+  /**  撤销还没批准的登记。 */
+  moonsageEnrollCancel: () => __TAURI_INVOKE<boolean>('moonsage_enroll_cancel'),
+  /**  Import an authenticated file for a pending enrollment or an installed device. */
+  moonsageProfileImport: (file: string, enrollment: boolean) =>
+    __TAURI_INVOKE<boolean>('moonsage_profile_import', { file, enrollment }),
+  /**  导入面板下载的配置：main_conf 是选的 *-main.conf，link 是订阅链接（写进 0600 临时文件，不进命令行）。 */
+  moonsageImport: (mainConf: string, link: string) =>
+    __TAURI_INVOKE<boolean>('moonsage_import', { mainConf, link }),
+  /**  向导点了「以后再说」：不再自动进向导。 */
+  moonsageWizardDismiss: () => __TAURI_INVOKE<null>('moonsage_wizard_dismiss'),
+  /**  点过「以后再说」没有。 */
+  moonsageWizardDismissed: () =>
+    __TAURI_INVOKE<boolean>('moonsage_wizard_dismissed'),
+  /**  App 带的 moonsaged（Z8g）：带的、装的版本，该给「安装」「升级」还是不给，App 在不在「应用程序」里。 */
+  moonsageBundleView: () => __TAURI_INVOKE<BundleView>('moonsage_bundle_view'),
+  /**
+   *  装、升级 App 带的 moonsaged：弹管理员认证，root 那段核过才跑安装脚本 --no-setup（Z8g 方案第一节 7）。
+   *  false 是用户在认证框上点了取消。
+   */
+  moonsageInstallBundle: () =>
+    __TAURI_INVOKE<boolean>('moonsage_install_bundle'),
+  /**  App 起来时问一次：装的 moonsaged 比 App 带的旧、这个版本还没提示过，就回 App 带的版本（前端出一条提示）并记下。 */
+  moonsageUpgradePrompt: () =>
+    __TAURI_INVOKE<string | null>('moonsage_upgrade_prompt'),
+  /**  从 Clash Verge 导入：找没找到、导过没有、它设没设开机自启、开着没有（Z8g 第一节 10、决定 6）。 */
+  moonsageClashVergeOffer: () =>
+    __TAURI_INVOKE<ImportOffer>('moonsage_clash_verge_offer'),
+  /**  从 Clash Verge 导入订阅和设置（只读它的目录）；turn_off_autostart 是导入卡上那个默认勾着的选项（决定 6）。 */
+  moonsageClashVergeImport: (turnOffAutostart: boolean) =>
+    __TAURI_INVOKE<ImportResult>('moonsage_clash_verge_import', {
+      turnOffAutostart,
+    }),
+  /**  恢复 Clash Verge 的开机自启（把留底的那份挪回去）。 */
+  moonsageClashVergeAutostartRestore: () =>
+    __TAURI_INVOKE<boolean>('moonsage_clash_verge_autostart_restore'),
+  moonsageLeftoverView: () =>
+    __TAURI_INVOKE<{
+      proxy: boolean
+      dns: boolean
+    } | null>('moonsage_leftover_view'),
+  /**  「修复」：先核内核和 Clash Verge 在不在跑，再起管理员认证（框上写 MoonSage 要改回什么）并等它。 */
+  moonsageLeftoverFix: () =>
+    __TAURI_INVOKE<LeftoverFixResult>('moonsage_leftover_fix'),
+  /**  「以后再说」：这次运行不再提。 */
+  moonsageLeftoverDismiss: () =>
+    __TAURI_INVOKE<void>('moonsage_leftover_dismiss'),
+  /**  「设备」页签取设备（Z8f）：probe 定这一轮探谁，name 是选中的、要探的那台。判断都在 moonsaged 里。 */
+  moonsageDevices: (probe: DevicesProbe, name: string) =>
+    __TAURI_INVOKE<DevicesView_Serialize>('moonsage_devices', { probe, name }),
+  /**  置顶、取消置顶（admin 组能改，主线 11-18 定；不弹认证）。 */
+  moonsageDevicesStar: (name: string, on: boolean) =>
+    __TAURI_INVOKE<string>('moonsage_devices_star', { name, on }),
+  /**
+   *  选中设备的「打开网页 / 远程桌面 / 屏幕共享」：地址先核成 IPv4、在最近一次取到的设备列表里（本机可访问的），再拼，
+   *  不把别的字样交给 open（Z8f 独立审查低 5）。
+   *  等 open 的结果：没有程序认 rdp:// 时 macOS 的 open 退出码不是 0，要告诉用户装什么（z8-mac 里实测）。
+   */
+  moonsageOpenDevice: (kind: OpenKind, address: string) =>
+    __TAURI_INVOKE<null>('moonsage_open_device', { kind, address }),
+  /**  开、关断网保护（开也用来提前结束临时直连）。false 是用户点了取消。 */
+  moonsageKillswitchSet: (on: boolean) =>
+    __TAURI_INVOKE<boolean>('moonsage_killswitch_set', { on }),
+  /**  临时直连 5 分钟（分钟数写死在 privileged::KS_PAUSE_MINUTES）。 */
+  moonsageKillswitchPause: () =>
+    __TAURI_INVOKE<boolean>('moonsage_killswitch_pause'),
+  /**  加、删一条手写的直连例外：值先按白名单核（privileged::Action::check），核不过不弹认证。 */
+  moonsageKillswitchAllow: (add: boolean, rule: KsAllow) =>
+    __TAURI_INVOKE<boolean>('moonsage_killswitch_allow', { add, rule }),
+  /**  托盘点「断网保护」要先拦（没装系统服务）时记的待办：前端取到就在设置页弹确认框，取一次就清（Z8k，Z8k 方案）。 */
+  moonsageKillswitchTrayConfirm: () =>
+    __TAURI_INVOKE<boolean>('moonsage_killswitch_tray_confirm'),
   probeListener: (request: ListenerProbe) =>
     __TAURI_INVOKE<ListenerProbeOutcome>('probe_listener', { request }),
   saveProxyPorts: (settings: ProxyPortSettings) =>
@@ -23,6 +143,11 @@ export const commands = {
     __TAURI_INVOKE<string[]>('get_network_interfaces'),
   getSystemHostname: () => __TAURI_INVOKE<string>('get_system_hostname'),
   restartApp: () => __TAURI_INVOKE<null>('restart_app'),
+  checkUpdate: () =>
+    __TAURI_INVOKE<{
+      version: string
+      body: string | null
+    } | null>('check_update'),
   installUpdate: (version: string, onEvent: Channel<DownloadEvent>) =>
     __TAURI_INVOKE<boolean>('install_update', { version, onEvent }),
   cancelUpdateDownload: () => __TAURI_INVOKE<void>('cancel_update_download'),
@@ -229,9 +354,31 @@ export const commands = {
 }
 
 /* Types */
+/**  MoonSage（oss-ci-release-signing）：前端查更新也走 `SilentUpdater::check`，和下载安装用同一组地址（含设置里的镜像）。 */
+export type AppUpdate = {
+  version: string
+  body: string | null
+}
+
 export type AutoProxy = {
   enable: boolean
   url: string
+}
+
+/**  给向导、设置块看的（Z8g 方案第一节 8）。 */
+export type BundleView = {
+  /**  App 带的版本；没带（开发构建）是 None，前端照 Z8e 显示命令行那一行 */
+  bundled: string | null
+  /**  本机装的版本；没装是 None */
+  installed: string | null
+  offer: Offer
+  /**  App 不在 /Applications/MoonSage.app 时给用户看的那句；在是 None */
+  location: string | null
+  /**
+   *  Linux（92）：desktop-setup --check 要告诉用户的几行（「! 」开头的，去掉「! 」；例：读不到 desktop.json 时那句）。
+   *  只给人看。macOS 也用它提示命令行升级。
+   */
+  notes: string[]
 }
 
 export type ClashInfo = {
@@ -270,6 +417,31 @@ export type CommandFailure_Serialize = {
   operation?: FailedOperation | null
 }
 
+/**  设置页「MoonSage」块和各处的锁要看的（Z8d）。不带订阅地址。 */
+export type ConfigView = {
+  /**  开关的位置 */
+  auto_config: boolean
+  /**  自动配置在起作用（开着、取到过档案）：各处照它上锁 */
+  locked: boolean
+  /**  取到过档案没有 */
+  has_facts: boolean
+  has_subscription: boolean
+  node: string
+  /**  档案上次刷新，毫秒 */
+  profile_refreshed: number | null
+  /**  本机订阅的 uid */
+  subscription_uid: string | null
+  /**  本机订阅上一次下失败的时刻，毫秒；下成了是 None */
+  subscription_failed_at: number | null
+  /**  现在开得了虚拟网卡（特权服务可用）；开不了时自动配置不开它，设置块写原因 */
+  tun_capable: boolean
+  /**  内网保底的网段、网卡、VPS 地址、前门名字，给订阅页的保底卡和虚拟网卡对话框看 */
+  awg_cidrs: string[]
+  interface: string
+  vps: string[]
+  front_domains: string[]
+}
+
 /**  Why the Core is not running, kept until a Core starts again. */
 export type CoreFailure =
   | { kind: 'startFailed'; detail: string }
@@ -283,6 +455,313 @@ export type CoreUpgradeReport = {
 export type DelayHistory = {
   time: string
   delay: number
+}
+
+/**  一台设备（Go 的 devices.JSONDevice）。 */
+export type Device = Device_Serialize | Device_Deserialize
+
+/**  断在哪（Go 的 devices.Verdict）。 */
+export type DeviceConclusion =
+  | DeviceConclusion_Serialize
+  | DeviceConclusion_Deserialize
+
+/**  断在哪（Go 的 devices.Verdict）。 */
+export type DeviceConclusion_Deserialize = {
+  segment?: number
+  code?: string
+  /**  没通的端口 */
+  ports?: number[]
+  /**  其中拒绝连接的（对方在，端口上没有服务在听） */
+  refused?: number[]
+  /**  其中没有应答的（多半是对方防火墙没放行） */
+  silent?: number[]
+}
+
+/**  断在哪（Go 的 devices.Verdict）。 */
+export type DeviceConclusion_Serialize = {
+  segment: number
+  code: string
+  /**  没通的端口 */
+  ports: number[]
+  /**  其中拒绝连接的（对方在，端口上没有服务在听） */
+  refused: number[]
+  /**  其中没有应答的（多半是对方防火墙没放行） */
+  silent: number[]
+}
+
+export type DeviceConn = {
+  port?: number
+  inbound?: boolean
+}
+
+export type DeviceMeasured =
+  | DeviceMeasured_Serialize
+  | DeviceMeasured_Deserialize
+
+export type DeviceMeasured_Deserialize = {
+  ports?: PortResult_Deserialize[]
+  ping?: PingResult_Deserialize | null
+  /**  测的时刻（毫秒） */
+  at?: number | null
+}
+
+export type DeviceMeasured_Serialize = {
+  ports: PortResult_Serialize[]
+  ping: PingResult_Serialize | null
+  /**  测的时刻（毫秒） */
+  at: number | null
+}
+
+/**  VPS 看到的在线。 */
+export type DeviceOnline = {
+  state?: string
+  /**  Unix 秒，按 VPS 的钟 */
+  last_handshake?: number | null
+}
+
+/**  这台探什么（Go 的 devices.Plan）。 */
+export type DevicePlan = DevicePlan_Serialize | DevicePlan_Deserialize
+
+/**  这台探什么（Go 的 devices.Plan）。 */
+export type DevicePlan_Deserialize = {
+  ports?: number[]
+  skipped?: number
+  ping?: boolean
+  /**  不探的码 */
+  reason?: string
+  ranges?: boolean
+  udp?: boolean
+}
+
+/**  这台探什么（Go 的 devices.Plan）。 */
+export type DevicePlan_Serialize = {
+  ports: number[]
+  skipped: number
+  ping: boolean
+  /**  不探的码 */
+  reason: string
+  ranges: boolean
+  udp: boolean
+}
+
+/**  一条授权范围（设计 7.5 的 scopes）。 */
+export type DeviceScope = DeviceScope_Serialize | DeviceScope_Deserialize
+
+/**  一条授权范围（设计 7.5 的 scopes）。 */
+export type DeviceScope_Deserialize = {
+  /**  all、tcp、udp；认不出是 unknown */
+  protocol?: string
+  /**  闭区间端口段 */
+  ports?: number[][]
+  /**  面板的原话 */
+  text?: string
+}
+
+/**  一条授权范围（设计 7.5 的 scopes）。 */
+export type DeviceScope_Serialize = {
+  /**  all、tcp、udp；认不出是 unknown */
+  protocol: string
+  /**  闭区间端口段 */
+  ports: number[][]
+  /**  面板的原话 */
+  text: string
+}
+
+/**  一台设备（Go 的 devices.JSONDevice）。 */
+export type Device_Deserialize = {
+  name?: string
+  kind?: string
+  address?: string
+  /**  mutual、outbound、inbound */
+  direction?: string
+  /**  bad、ok、off、quiet、unknown、unseen */
+  state?: string
+  pinned?: boolean
+  online?: DeviceOnline
+  domains?: string[]
+  outbound?: DeviceScope_Deserialize[]
+  inbound?: DeviceScope_Deserialize[]
+  plan?: DevicePlan_Deserialize | null
+  measured?: DeviceMeasured_Deserialize | null
+  connections?: DeviceConn[]
+  conclusion?: DeviceConclusion_Deserialize
+}
+
+/**  一台设备（Go 的 devices.JSONDevice）。 */
+export type Device_Serialize = {
+  name: string
+  kind: string
+  address: string
+  /**  mutual、outbound、inbound */
+  direction: string
+  /**  bad、ok、off、quiet、unknown、unseen */
+  state: string
+  pinned: boolean
+  online: DeviceOnline
+  domains: string[]
+  outbound: DeviceScope_Serialize[]
+  inbound: DeviceScope_Serialize[]
+  plan: DevicePlan_Serialize | null
+  measured: DeviceMeasured_Serialize | null
+  connections: DeviceConn[]
+  conclusion: DeviceConclusion_Serialize
+}
+
+/**  本机到 VPS 那一段（第 1 段）。 */
+export type DevicesLine = DevicesLine_Serialize | DevicesLine_Deserialize
+
+/**  本机到 VPS 那一段（第 1 段）。 */
+export type DevicesLine_Deserialize = {
+  node?: string
+  down?: boolean
+  /**  daemon、unreachable、link_down */
+  reason?: string
+  path?: string
+  udp_entry?: string
+  rtt_ns?: number | null
+  rtt_fail?: string
+}
+
+/**  本机到 VPS 那一段（第 1 段）。 */
+export type DevicesLine_Serialize = {
+  node: string
+  down: boolean
+  /**  daemon、unreachable、link_down */
+  reason: string
+  path: string
+  udp_entry: string
+  rtt_ms: number | null
+  rtt_fail: string
+}
+
+/**  探谁（Go 的 devices.Probe）。 */
+export type DevicesProbe = 'none' | 'open' | 'all' | 'one'
+
+/**  一次 devices 的回话。 */
+export type DevicesView = DevicesView_Serialize | DevicesView_Deserialize
+
+/**  一次 devices 的回话。 */
+export type DevicesView_Deserialize = {
+  node?: string
+  panel_url?: string | null
+  /**  VPS 的钟（Unix 秒） */
+  vps_now?: number | null
+  online_available?: boolean
+  line?: DevicesLine_Deserialize
+  stale?: boolean
+  connections_err?: string
+  /**  连接表里读不懂、跳过的行数（表照用） */
+  connections_skipped?: number
+  probe_limited?: boolean
+  /**  期限到了还没探完：这一轮测的都不算，照记着的上次给 */
+  probe_cut?: boolean
+  devices?: Device_Deserialize[]
+}
+
+/**  一次 devices 的回话。 */
+export type DevicesView_Serialize = {
+  node: string
+  panel_url: string | null
+  /**  VPS 的钟（Unix 秒） */
+  vps_now: number | null
+  online_available: boolean
+  line: DevicesLine_Serialize
+  stale: boolean
+  connections_err: string
+  /**  连接表里读不懂、跳过的行数（表照用） */
+  connections_skipped: number
+  probe_limited: boolean
+  /**  期限到了还没探完：这一轮测的都不算，照记着的上次给 */
+  probe_cut: boolean
+  devices: Device_Serialize[]
+}
+
+/**  直连名单里的一台（Go 的 ctl.DirectPeer）。 */
+export type DirectPeer = DirectPeer_Serialize | DirectPeer_Deserialize
+
+/**  直连名单里的一台（Go 的 ctl.DirectPeer）。 */
+export type DirectPeer_Deserialize = {
+  name?: string
+  /**  内网地址（和设备列表的 address 对得上） */
+  address?: string
+  /**  waiting 等回音、heard 对方在、silent 没回音 */
+  state?: string
+  /**  隧道里 hello 来回一趟（经 VPS） */
+  rtt_ms?: number
+  v6?: number
+  v4?: number
+  heard?: number | null
+  /**  包走哪条路：空是经 VPS，trying 在打洞，handshake 路验过、直连网卡在握手，direct 直连 */
+  path?: string
+  /**  直连走的哪一族：ipv6、lan（私网 IPv4）、ipv4（公网 IPv4） */
+  via?: string
+  /**  直连的往返（探测包） */
+  direct_rtt_ms?: number
+  /**  连着几轮没打通 */
+  fails?: number
+  /**  退避中：这一刻再打 */
+  retry?: number | null
+}
+
+/**  直连名单里的一台（Go 的 ctl.DirectPeer）。 */
+export type DirectPeer_Serialize = {
+  name: string
+  /**  内网地址（和设备列表的 address 对得上） */
+  address: string
+  /**  waiting 等回音、heard 对方在、silent 没回音 */
+  state: string
+  /**  隧道里 hello 来回一趟（经 VPS） */
+  rtt_ms: number
+  v6: number
+  v4: number
+  heard: number | null
+  /**  包走哪条路：空是经 VPS，trying 在打洞，handshake 路验过、直连网卡在握手，direct 直连 */
+  path: string
+  /**  直连走的哪一族：ipv6、lan（私网 IPv4）、ipv4（公网 IPv4） */
+  via: string
+  /**  直连的往返（探测包） */
+  direct_rtt_ms: number
+  /**  连着几轮没打通 */
+  fails: number
+  /**  退避中：这一刻再打 */
+  retry: number | null
+}
+
+/**  打洞直连的现状（Go 的 ctl.DirectStatus，Z13d；Z8j 照抄）。只有名字、地址、状态、个数和往返，对端的候选地址、公钥不在这里。 */
+export type DirectStatus = DirectStatus_Serialize | DirectStatus_Deserialize
+
+/**  打洞直连的现状（Go 的 ctl.DirectStatus，Z13d；Z8j 照抄）。只有名字、地址、状态、个数和往返，对端的候选地址、公钥不在这里。 */
+export type DirectStatus_Deserialize = {
+  /**  最近一次取名单的结果（给人看的原文） */
+  list?: string
+  fetched?: number | null
+  lease_end?: number | null
+  /**  协调口开着 */
+  coord?: boolean
+  /**  直连网卡的名字；没建是空 */
+  interface?: string
+  /**  建不了直连网卡的原因 */
+  interface_error?: string
+  local_v6?: number
+  local_v4?: number
+  peers?: DirectPeer_Deserialize[]
+}
+
+/**  打洞直连的现状（Go 的 ctl.DirectStatus，Z13d；Z8j 照抄）。只有名字、地址、状态、个数和往返，对端的候选地址、公钥不在这里。 */
+export type DirectStatus_Serialize = {
+  /**  最近一次取名单的结果（给人看的原文） */
+  list: string
+  fetched: number | null
+  lease_end: number | null
+  /**  协调口开着 */
+  coord: boolean
+  /**  直连网卡的名字；没建是空 */
+  interface: string
+  /**  建不了直连网卡的原因 */
+  interface_error: string
+  local_v6: number
+  local_v4: number
+  peers: DirectPeer_Serialize[]
 }
 
 export type DnsOverrideOutcome =
@@ -305,12 +784,121 @@ export type DownloadEvent =
     }
   | { event: 'Finished' }
 
+/**
+ *  二维码的内容（Go 的 ctl.EnrollCode）：登记码和批准页地址。里面有预共享密钥和一次性令牌：
+ *  只拿来画二维码、给用户复制，不打日志（主线 11-17 决定 1），所以 Debug 里抹掉。
+ */
+export type EnrollCode = {
+  code?: string
+  url?: string
+}
+
+/**  向导的默认值。 */
+export type EnrollDefaults = {
+  name: string
+  /**  从本机已有的订阅里认出来的前门；认不出是 None，让用户填 */
+  front: string | null
+}
+
+/**  登记到哪了（Go 的 ctl.EnrollStatus，Z8e）。不带任何秘密：登记码只在 enroll 命令的回话里（EnrollCode）。 */
+export type EnrollStatus = EnrollStatus_Serialize | EnrollStatus_Deserialize
+
+/**  登记到哪了（Go 的 ctl.EnrollStatus，Z8e）。不带任何秘密：登记码只在 enroll 命令的回话里（EnrollCode）。 */
+export type EnrollStatus_Deserialize = {
+  /**  waiting 等批准、expired 作废、cancelled 撤销、failed 取到的档案不对 */
+  phase?: string
+  name?: string
+  fingerprint?: string
+  front?: string
+  panel?: string
+  created?: number | null
+  /**  过了这一刻二维码作废 */
+  code_expires?: number | null
+  /**  过了这一刻不再问前门、删钥匙 */
+  give_up?: number | null
+  polled?: number | null
+  poll_err?: string
+  why?: string
+}
+
+/**  登记到哪了（Go 的 ctl.EnrollStatus，Z8e）。不带任何秘密：登记码只在 enroll 命令的回话里（EnrollCode）。 */
+export type EnrollStatus_Serialize = {
+  /**  waiting 等批准、expired 作废、cancelled 撤销、failed 取到的档案不对 */
+  phase: string
+  name: string
+  fingerprint: string
+  front: string
+  panel: string
+  created: number | null
+  /**  过了这一刻二维码作废 */
+  code_expires: number | null
+  /**  过了这一刻不再问前门、删钥匙 */
+  give_up: number | null
+  polled: number | null
+  poll_err: string
+  why: string
+}
+
+/**  向导要的现状：moonsage 命令装了没有、登记到哪了、二维码内容（只在等批准、没作废时有）。 */
+export type EnrollView = EnrollView_Serialize | EnrollView_Deserialize
+
+/**  向导要的现状：moonsage 命令装了没有、登记到哪了、二维码内容（只在等批准、没作废时有）。 */
+export type EnrollView_Deserialize = {
+  /**  moonsage 命令装了没有（看 privileged::MOONSAGE_BIN 在不在；Z8g 把包打进 App 以后由向导装） */
+  installed: boolean
+  /**  moonsaged 装成服务了没有（launchd 配置在不在）：在、控制口又没有，是装好了只是没在跑，不是没装 */
+  service_installed: boolean
+  enroll: EnrollStatus_Deserialize | null
+  code: EnrollCode | null
+  error: ErrorView | null
+  /**  App 带的 moonsaged（Z8g）：没装时向导第一页给「安装」按钮 */
+  bundle: BundleView
+}
+
+/**  向导要的现状：moonsage 命令装了没有、登记到哪了、二维码内容（只在等批准、没作废时有）。 */
+export type EnrollView_Serialize = {
+  /**  moonsage 命令装了没有（看 privileged::MOONSAGE_BIN 在不在；Z8g 把包打进 App 以后由向导装） */
+  installed: boolean
+  /**  moonsaged 装成服务了没有（launchd 配置在不在）：在、控制口又没有，是装好了只是没在跑，不是没装 */
+  service_installed: boolean
+  enroll: EnrollStatus_Serialize | null
+  code: EnrollCode | null
+  error: ErrorView | null
+  /**  App 带的 moonsaged（Z8g）：没装时向导第一页给「安装」按钮 */
+  bundle: BundleView
+}
+
+/**  出错给前端看的：种类和那句话。 */
+export type ErrorView = {
+  kind: string
+  message: string
+}
+
 /**  Operation associated with a pending failure. */
 export type FailedOperation =
   | 'systemProxyEnable'
   | 'systemProxyDisable'
   | 'systemProxyRestore'
   | 'systemProxyGuard'
+
+/**  在家直连的现状（Go 的 ctl.HomeStatus，只取 App 用的几项）。 */
+export type HomeStatus = HomeStatus_Serialize | HomeStatus_Deserialize
+
+/**  在家直连的现状（Go 的 ctl.HomeStatus，只取 App 用的几项）。 */
+export type HomeStatus_Deserialize = {
+  state?: string
+  why?: string
+  network?: string
+  since?: number | null
+}
+
+/**  在家直连的现状（Go 的 ctl.HomeStatus，只取 App 用的几项）。 */
+export type HomeStatus_Serialize = {
+  state: string
+  why: string
+  network: string
+  since: number | null
+}
 
 /**  Define the `profiles.yaml` schema */
 export type IProfiles = IProfiles_Serialize | IProfiles_Deserialize
@@ -401,6 +989,8 @@ export type IVerge_Deserialize = {
   home_cards?: JsonValue | null
   auto_close_connection?: boolean | null
   auto_check_update?: boolean | null
+  /**  MoonSage（oss-ci-release-signing）：更新镜像的 https 基地址，取清单时排在 tauri.conf.json 的地址前面；空串是不用 */
+  update_mirror?: string | null
   default_latency_test?: string | null
   default_latency_timeout?: number | null
   enable_auto_delay_detection?: boolean | null
@@ -491,6 +1081,8 @@ export type IVerge_Serialize = {
   home_cards: JsonValue | null
   auto_close_connection: boolean | null
   auto_check_update: boolean | null
+  /**  MoonSage（oss-ci-release-signing）：更新镜像的 https 基地址，取清单时排在 tauri.conf.json 的地址前面；空串是不用 */
+  update_mirror: string | null
   default_latency_test: string | null
   default_latency_timeout: number | null
   enable_auto_delay_detection: boolean | null
@@ -536,12 +1128,36 @@ export type IconInfo = {
   current_t: string
 }
 
+/**  导入卡要的（向导第二步之后、设置块）。 */
+export type ImportOffer = {
+  /**  找到 Clash Verge 的数据目录了 */
+  found: boolean
+  /**  导入过（再点一次只补没导的） */
+  imported_before: boolean
+  /**  它设着开机自启（LaunchAgent 文件在）：导入卡上出「关掉它的开机自启」那个默认勾着的选项（决定 6） */
+  autostart_on: boolean
+  /**  关过、留着底：设置块出「恢复 Clash Verge 的开机自启」 */
+  autostart_kept: boolean
+  /**  它开着（第一节 4） */
+  running: boolean
+}
+
+/**  导入完给人看的。 */
+export type ImportResult = {
+  lines: string[]
+}
+
 export type InterfaceAddress =
   | ({ V4: IpAddress } & { V6?: never })
   | ({ V6: IpAddress } & { V4?: never })
 
 export type IpAddress = {
   ip: string
+}
+
+export type Item = {
+  mark: Mark
+  text: string
 }
 
 export type JsonValue =
@@ -552,6 +1168,174 @@ export type JsonValue =
   | string
   | JsonValue[]
   | { [key in string]: JsonValue }
+
+/**  断网保护的现状（Go 的 ctl.KillswitchStatus）。 */
+export type KillswitchStatus =
+  | KillswitchStatus_Serialize
+  | KillswitchStatus_Deserialize
+
+/**  断网保护的现状（Go 的 ctl.KillswitchStatus）。 */
+export type KillswitchStatus_Deserialize = {
+  /**  on、off、paused */
+  state?: string
+  gate?: string | null
+  /**  临时直连到点的时刻；没在临时直连是 None */
+  paused_until?: number | null
+  /**  pf 里是哪份：core（内核在跑，放内核直连）、blocked（内核不在）、none（没加载） */
+  rules?: string
+  core?: KsCore_Deserialize | null
+  /**  认内核用的名单 */
+  core_names?: string[]
+  pf_enabled?: boolean
+  /**  utun0–15 以外此刻放行的隧道网卡 */
+  tunnels?: string[]
+  egress?: KsEgress | null
+  /**  物理网卡 */
+  physical?: string
+  /**  开着时只许走隧道的内网网段 */
+  awg_cidrs?: string[]
+  exceptions?: KsException_Deserialize[]
+  /**  另一套断网保护还加载着时是它的 anchor 名 */
+  other_anchor?: string
+  /**  最近一次 5 秒核对的时刻 */
+  checked?: number | null
+  /**  最近一次加载或核对出的错，原文 */
+  error?: string
+}
+
+/**  断网保护的现状（Go 的 ctl.KillswitchStatus）。 */
+export type KillswitchStatus_Serialize = {
+  /**  on、off、paused */
+  state: string
+  gate: string | null
+  /**  临时直连到点的时刻；没在临时直连是 None */
+  paused_until: number | null
+  /**  pf 里是哪份：core（内核在跑，放内核直连）、blocked（内核不在）、none（没加载） */
+  rules: string
+  core: KsCore_Serialize | null
+  /**  认内核用的名单 */
+  core_names: string[]
+  pf_enabled: boolean
+  /**  utun0–15 以外此刻放行的隧道网卡 */
+  tunnels: string[]
+  egress: KsEgress | null
+  /**  物理网卡 */
+  physical: string
+  /**  开着时只许走隧道的内网网段 */
+  awg_cidrs: string[]
+  exceptions: KsException_Serialize[]
+  /**  另一套断网保护还加载着时是它的 anchor 名 */
+  other_anchor: string
+  /**  最近一次 5 秒核对的时刻 */
+  checked: number | null
+  /**  最近一次加载或核对出的错，原文 */
+  error: string
+}
+
+/**  一条手写的直连例外（Z8h）：域名或 IPv4、端口、协议。 */
+export type KsAllow = {
+  domain: string
+  port: number
+  proto: KsProto
+}
+
+/**  认出来的上网内核（moonsaged 自己在进程表里认：两个 uid 都是 0、名字在名单里）。 */
+export type KsCore = KsCore_Serialize | KsCore_Deserialize
+
+/**  认出来的上网内核（moonsaged 自己在进程表里认：两个 uid 都是 0、名字在名单里）。 */
+export type KsCore_Deserialize = {
+  pid?: number
+  name?: string
+  /**  认出它的时刻 */
+  since?: number | null
+}
+
+/**  认出来的上网内核（moonsaged 自己在进程表里认：两个 uid 都是 0、名字在名单里）。 */
+export type KsCore_Serialize = {
+  pid: number
+  name: string
+  /**  认出它的时刻 */
+  since: number | null
+}
+
+/**  外网出口：发往 1.1.1.1 的路由走哪张网卡、是不是隧道（排查「开着 App 却上不了网」先看它）。 */
+export type KsEgress = {
+  interface?: string
+  tunnel?: boolean
+}
+
+/**  一条直连例外：自动的来自档案，手写的来自 /etc/moonsage/killswitch-allow.conf。 */
+export type KsException = KsException_Serialize | KsException_Deserialize
+
+/**  一条直连例外：自动的来自档案，手写的来自 /etc/moonsage/killswitch-allow.conf。 */
+export type KsException_Deserialize = {
+  /**  auto、manual */
+  source?: string
+  domain?: string
+  port?: number
+  /**  tcp、udp */
+  proto?: string
+  /**  pf 表里放的地址；空是还没有地址，这条暂时不通 */
+  addrs?: string[]
+  /**  地址从哪来：doh、cache（上次的结果）、seed（初始值）、ip（本身就是 IP） */
+  from?: string
+  /**  上次 DoH 解析成的时刻 */
+  resolved?: number | null
+}
+
+/**  一条直连例外：自动的来自档案，手写的来自 /etc/moonsage/killswitch-allow.conf。 */
+export type KsException_Serialize = {
+  /**  auto、manual */
+  source: string
+  domain: string
+  port: number
+  /**  tcp、udp */
+  proto: string
+  /**  pf 表里放的地址；空是还没有地址，这条暂时不通 */
+  addrs: string[]
+  /**  地址从哪来：doh、cache（上次的结果）、seed（初始值）、ip（本身就是 IP） */
+  from: string
+  /**  上次 DoH 解析成的时刻 */
+  resolved: number | null
+}
+
+/**  断网保护的手写例外走哪种协议。 */
+export type KsProto = 'tcp' | 'udp'
+
+/**  「修复」的结果（Z8i 方案第四节）。 */
+export type LeftoverFix =
+  /**  要改的都改回了 */
+  | 'fixed'
+  /**  改回了一半，另一半还在（Z8j） */
+  | 'partial'
+  /**  认证跑完了，要改的一样都没改回（Z8j） */
+  | 'notFixed'
+  /**  有一步写失败（root 那段退 4），要改的一样都没改回（Z8j） */
+  | 'writeFailed'
+  /**  认证框点了取消（还能再点） */
+  | 'cancelled'
+  /**  自己的内核或 Clash Verge 在跑，不用修，没弹框 */
+  | 'notNeeded'
+  /**  认证点完时有内核在跑，root 那段什么都没改 */
+  | 'skipped'
+  /**  自动改不了（拼不出 root 那段），请到系统设置里手动改；left 写是哪几半（Z8j） */
+  | 'manual'
+
+/**  「修复」报给界面的：结果，加上这次改回了哪几半、还剩哪几半（认证跑完以后以当前用户重读的现状，Z8j）。 */
+export type LeftoverFixResult = {
+  outcome: LeftoverFix
+  fixed: LeftoverView
+  left: LeftoverView
+}
+
+/**
+ *  Z8i：上次退出没改回的系统代理、DNS，以当前用户改不回、要管理员（启动收尾留下的，Z8i 方案）。
+ *  前端据此出「修复」对话框；启动时 App 自己不弹认证框。
+ */
+export type LeftoverView = {
+  proxy: boolean
+  dns: boolean
+}
 
 export type ListenerProbe = {
   address: string
@@ -572,6 +1356,36 @@ export type LocalBackupFile = {
   last_modified: string
   content_length: number
 }
+
+/**  一行日志。 */
+export type LogLine = LogLine_Serialize | LogLine_Deserialize
+
+/**  一行日志。 */
+export type LogLine_Deserialize = {
+  seq?: number | null
+  time?: number | null
+  text?: string
+}
+
+/**  一行日志。 */
+export type LogLine_Serialize = {
+  seq: number | null
+  time: number | null
+  text: string
+}
+
+/**  一行的记号。 */
+export type Mark =
+  /**  ✓ */
+  | 'ok'
+  /**  ✗ */
+  | 'bad'
+  /**  ! */
+  | 'warn'
+  /**  · */
+  | 'info'
+  /**  不带记号，照原文（例如日志） */
+  | 'plain'
 
 export type NetworkInterfaceView = {
   name: string
@@ -615,6 +1429,28 @@ export type NoticeStatus =
   | 'mixed_port::fallback'
   | 'mixed_port::fallback_error'
 
+/**  该给什么按钮（第一节 8 那张表）。 */
+export type Offer =
+  /**  没装：向导第一页「安装 MoonSage 服务」 */
+  | 'install'
+  /**  装的 x.y.z 比带的小：「升级」，起来时提示一次 */
+  | 'upgrade'
+  /**  x.y.z 一样、后半不同（或认不出）：「换成 App 带的这份」，不主动提示 */
+  | 'replace'
+  /**  一样，或装的更新：不给按钮 */
+  | 'nothing'
+  /**  Linux（92）：moonsaged 不用换，只差 desktop.json、开机单元、特权服务：「完成设置」（一次 pkexec 跑 desktop-setup） */
+  | 'setup'
+
+/**  选中设备「打开」那几样（设计 6.6 的操作）。 */
+export type OpenKind =
+  | 'https'
+  | 'http'
+  /**  远程桌面（Windows App 认 rdp://） */
+  | 'rdp'
+  /**  屏幕共享（macOS 自带的认 vnc://） */
+  | 'vnc'
+
 export type PendingAction =
   | 'install'
   | 'uninstall'
@@ -632,6 +1468,23 @@ export type PendingFailure = {
   sequence: number
 }
 
+/**  线路：自动、只用 UDP、只用 TCP。 */
+export type Pin = 'auto' | 'udp' | 'tcp'
+
+export type PingResult = PingResult_Serialize | PingResult_Deserialize
+
+export type PingResult_Deserialize = {
+  ok?: boolean
+  rtt_ns?: number | null
+  fail?: string
+}
+
+export type PingResult_Serialize = {
+  ok: boolean
+  rtt_ms: number | null
+  fail: string
+}
+
 export type PlatformVergeFields = {
   tray_icon?: string | null
   verge_redir_port?: number | null
@@ -639,6 +1492,22 @@ export type PlatformVergeFields = {
   verge_tproxy_port?: number | null
   verge_tproxy_enabled?: boolean | null
   enable_tray_speed?: boolean | null
+}
+
+export type PortResult = PortResult_Serialize | PortResult_Deserialize
+
+export type PortResult_Deserialize = {
+  port?: number
+  ok?: boolean
+  rtt_ns?: number | null
+  fail?: string
+}
+
+export type PortResult_Serialize = {
+  port: number
+  ok: boolean
+  rtt_ms: number | null
+  fail: string
 }
 
 export type PrfExtra = {
@@ -936,6 +1805,15 @@ export type ProxyViewV1_Serialize = {
   providers: ProxyProviderView_Serialize[]
 }
 
+/**  一份诊断。`raw` 是原文，「复制报告」用。 */
+export type Report = {
+  head: string
+  sections: Section[]
+  bad: number
+  warn: number
+  raw: string
+}
+
 export type RunStateView = {
   mode: RunningMode
   service: ServiceHealthKind
@@ -956,6 +1834,11 @@ export type RuntimeLogs = { [key in string]: [string, string][] }
 export type SaveProxyPortsOutcome =
   | { status: 'saved' }
   | { status: 'conflict'; port: number; transport: ListenerTransport }
+
+export type Section = {
+  title: string
+  items: Item[]
+}
 
 /**  Why the Service was unavailable when the core fell back to Sidecar. */
 export type ServiceFallbackNotice =
@@ -980,6 +1863,130 @@ export type SidecarFailureSnapshot = {
   detail: string | null
 }
 
+/**  最近一次问到的。 */
+export type Snapshot = Snapshot_Serialize | Snapshot_Deserialize
+
+/**  最近一次问到的。 */
+export type Snapshot_Deserialize = {
+  status: Status_Deserialize | null
+  error: ErrorView | null
+  tray: TrayState
+  /**  问的时刻，毫秒 */
+  at: number | null
+}
+
+/**  最近一次问到的。 */
+export type Snapshot_Serialize = {
+  status: Status_Serialize | null
+  error: ErrorView | null
+  tray: TrayState
+  /**  问的时刻，毫秒 */
+  at: number | null
+}
+
+/**  moonsaged 的现状（Go 的 ctl.Status，只取 App 用的几项；不认识的字段忽略，缺的取默认）。 */
+export type Status = Status_Serialize | Status_Deserialize
+
+/**  moonsaged 的现状（Go 的 ctl.Status，只取 App 用的几项；不认识的字段忽略，缺的取默认）。 */
+export type Status_Deserialize = {
+  version?: string
+  node?: string
+  started?: number | null
+  exec?: string
+  /**  udp、tcp */
+  path?: string
+  /**  状态机在哪一步：udp、port、enter-tcp、tcp、try、observe、tcp-restart、pull、restart */
+  phase?: string
+  /**  auto、udp、tcp */
+  pin?: string
+  udp_entry?: string
+  /**  档案里各 UDP 入口的名字，照档案的顺序（Z8d：线路卡一个入口一行） */
+  udp_entries?: string[]
+  tcp_available?: boolean
+  down?: boolean
+  down_since?: number | null
+  tcp_since?: number | null
+  next_try?: number | null
+  lock_until?: number | null
+  last_switch?: number | null
+  last_switch_why?: string
+  switches_24h?: number
+  interface?: string
+  awg_ok?: boolean
+  endpoint?: string
+  handshake?: number | null
+  /**  本机内网地址（Z8c 第二档加的；旧版 moonsaged 没有，是空的） */
+  address?: string
+  /**  手动断开了（moonsage link down） */
+  link_down?: boolean
+  link_since?: number | null
+  home?: HomeStatus_Deserialize | null
+  /**  待登记（Z8e）：还没有档案、moonsaged 在等批准时才有；只有不秘密的几样 */
+  enroll?: EnrollStatus_Deserialize | null
+  /**  断网保护（Z8b、Z8h，killswitch.rs）：macOS 上带断网保护的 moonsaged 才有；旧版没有这一块，是 None */
+  killswitch?: KillswitchStatus_Deserialize | null
+  /**  打洞直连（Z13d，Go 的 ctl.DirectStatus）：旧版 moonsaged 没有这一块，是 None */
+  direct?: DirectStatus_Deserialize | null
+  /**  内网那一整段被别的路由占着、没加上黑洞时的说明（Z8b 方案 D12），原文；没有这回事是空 */
+  blackhole_warning?: string
+  /**
+   *  网卡没起来、因为隧道地址被别的网卡占着（Z9e，Windows），原文，例「10.20.0.101 被网卡 Ethernet 2 占着」；
+   *  这时 down 是 true、phase 停在稳定那一步。没有这回事（旧版 moonsaged、macOS）是空
+   */
+  iface_busy?: string
+  profile_pending?: boolean
+}
+
+/**  moonsaged 的现状（Go 的 ctl.Status，只取 App 用的几项；不认识的字段忽略，缺的取默认）。 */
+export type Status_Serialize = {
+  version: string
+  node: string
+  started: number | null
+  exec: string
+  /**  udp、tcp */
+  path: string
+  /**  状态机在哪一步：udp、port、enter-tcp、tcp、try、observe、tcp-restart、pull、restart */
+  phase: string
+  /**  auto、udp、tcp */
+  pin: string
+  udp_entry: string
+  /**  档案里各 UDP 入口的名字，照档案的顺序（Z8d：线路卡一个入口一行） */
+  udp_entries: string[]
+  tcp_available: boolean
+  down: boolean
+  down_since: number | null
+  tcp_since: number | null
+  next_try: number | null
+  lock_until: number | null
+  last_switch: number | null
+  last_switch_why: string
+  switches_24h: number
+  interface: string
+  awg_ok: boolean
+  endpoint: string
+  handshake: number | null
+  /**  本机内网地址（Z8c 第二档加的；旧版 moonsaged 没有，是空的） */
+  address: string
+  /**  手动断开了（moonsage link down） */
+  link_down: boolean
+  link_since: number | null
+  home: HomeStatus_Serialize | null
+  /**  待登记（Z8e）：还没有档案、moonsaged 在等批准时才有；只有不秘密的几样 */
+  enroll: EnrollStatus_Serialize | null
+  /**  断网保护（Z8b、Z8h，killswitch.rs）：macOS 上带断网保护的 moonsaged 才有；旧版没有这一块，是 None */
+  killswitch: KillswitchStatus_Serialize | null
+  /**  打洞直连（Z13d，Go 的 ctl.DirectStatus）：旧版 moonsaged 没有这一块，是 None */
+  direct: DirectStatus_Serialize | null
+  /**  内网那一整段被别的路由占着、没加上黑洞时的说明（Z8b 方案 D12），原文；没有这回事是空 */
+  blackhole_warning: string
+  /**
+   *  网卡没起来、因为隧道地址被别的网卡占着（Z9e，Windows），原文，例「10.20.0.101 被网卡 Ethernet 2 占着」；
+   *  这时 down 是 true、phase 停在稳定那一步。没有这回事（旧版 moonsaged、macOS）是空
+   */
+  iface_busy: string
+  profile_pending: boolean
+}
+
 export type SystemInfo = {
   system_name: string
   system_version: string
@@ -995,6 +2002,9 @@ export type ToggleableProxyPort = {
   enabled: boolean
   port: number
 }
+
+/**  托盘该画哪一种。 */
+export type TrayState = 'udp' | 'tcp' | 'down' | 'switching'
 
 export type UnlockItem = {
   name: string

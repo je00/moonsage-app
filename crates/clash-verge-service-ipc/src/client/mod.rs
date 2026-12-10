@@ -116,6 +116,10 @@ pub async fn connect() -> Result<IpcHttpClient> {
             return Err(anyhow!("IPC path unavailable: {err}"));
         }
     }
+    #[cfg(windows)]
+    if is_ipc_pipe_missing() {
+        anyhow::bail!("service IPC pipe is missing");
+    }
 
     let c = { CLIENT_CONFIG.read().await.clone() }.unwrap_or_default();
     debug!("Using config: {:?}", c);
@@ -146,6 +150,16 @@ pub async fn connect() -> Result<IpcHttpClient> {
     }
 
     Ok(client)
+}
+
+#[cfg(windows)]
+pub fn is_ipc_pipe_missing() -> bool {
+    use windows_sys::Win32::{Foundation::ERROR_FILE_NOT_FOUND, System::Pipes::WaitNamedPipeW};
+
+    let path: Vec<u16> = IPC_PATH.encode_utf16().chain([0]).collect();
+    // A timeout can mean every instance is busy. Only FILE_NOT_FOUND proves absence.
+    let unavailable = unsafe { WaitNamedPipeW(path.as_ptr(), 1) == 0 };
+    unavailable && std::io::Error::last_os_error().raw_os_error() == Some(ERROR_FILE_NOT_FOUND as i32)
 }
 
 pub fn is_ipc_path_exists() -> bool {
@@ -283,6 +297,14 @@ pub async fn set_system_proxy(
 /// Inspects approved cores and global occupancy without exposing another owner's session.
 pub async fn inspect_installation(requirements: &[crate::CoreRequirement]) -> Result<crate::InstallationStatus> {
     inspect_installation_with_digest(requirements, false).await
+}
+
+/// MoonSage（92 审查中 1）：连服务程序自己的 sha256 一起问。Linux 的 App 拿它和 deb 里的服务程序比，对不上就给「完成设置」
+/// （`desktop-setup --check` 只看单元装没装，不比摘要）。
+pub async fn inspect_installation_with_service_digest(
+    requirements: &[crate::CoreRequirement],
+) -> Result<crate::InstallationStatus> {
+    inspect_installation_with_digest(requirements, true).await
 }
 
 pub(crate) async fn inspect_installation_with_digest(

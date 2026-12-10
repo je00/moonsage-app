@@ -334,6 +334,8 @@ fn service_bypass(verge: &IVerge) -> Result<String> {
     } else {
         custom.to_owned()
     };
+    // MoonSage：内网名字、在家名字、AWG 网段放最前，太长时截掉的是后面用户自己加的（决定 3、审查低 4）
+    bypass = crate::moonsage::autocfg::bypass_with_extra(&bypass, ",");
     truncate_utf8(&mut bypass, MAX_SERVICE_BYPASS_LEN);
     Ok(bypass)
 }
@@ -656,6 +658,24 @@ async fn report_guard_stopped(captured_generation: u64, error: &anyhow::Error) {
     if recorded && needs_system_notification(WindowManager::get_main_window_state()) {
         notify_event(NotificationEvent::SystemProxyGuardStopped).await;
     }
+}
+
+/// MoonSage（Z8i）：以当前用户写代理被拒，原因是没有管理员权限（networksetup 回「要管理员」）。
+#[cfg(target_os = "macos")]
+pub fn needs_admin(error: &anyhow::Error) -> bool {
+    matches!(
+        SysproxyFailure::from_chain(error),
+        Some(SysproxyFailure::PrivilegeRequired)
+    )
+}
+
+/// MoonSage（Z8i）：退出时经服务停内核失败了（多半是服务已经没了），macOS 上替服务把系统代理关掉。
+///
+/// 不看运行模式，直接以当前用户跑 networksetup（Sysopt 那条本机路），不弹认证。
+/// Windows（Z9c）：启动时认出上次没改回的代理，也走这条（以当前用户改 WinINet，不要管理员）。
+#[cfg(any(target_os = "macos", windows))]
+pub async fn clear_locally_after_failed_stop() -> Result<()> {
+    Sysopt::global().reset_sysproxy().await.map_err(classify_local_failure)
 }
 
 pub async fn stop_guard() -> bool {

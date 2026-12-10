@@ -1,16 +1,30 @@
 use std::time::Duration;
 
 pub mod network {
+    #[cfg(not(target_os = "linux"))]
     pub const DEFAULT_EXTERNAL_CONTROLLER: &str = "127.0.0.1:9097";
+    // MoonSage（92，moonsage 仓库 linux-desktop-方案.md E6，审查二轮中 6）：Linux 上和 Clash Verge 并存，端口全错开
+    // （Verge 用 7895–7899、9097）；都在 1024 以上（常见发行版的 ip_unprivileged_port_start 是 1024）
+    #[cfg(target_os = "linux")]
+    pub const DEFAULT_EXTERNAL_CONTROLLER: &str = "127.0.0.1:9087";
 
+    #[cfg(not(target_os = "linux"))]
     pub mod ports {
         #[cfg(not(target_os = "windows"))]
         pub const DEFAULT_REDIR: u16 = 7895;
-        #[cfg(target_os = "linux")]
-        pub const DEFAULT_TPROXY: u16 = 7896;
         pub const DEFAULT_MIXED: u16 = 7897;
         pub const DEFAULT_SOCKS: u16 = 7898;
         pub const DEFAULT_HTTP: u16 = 7899;
+    }
+
+    /// MoonSage（92 E6）：Linux 的一组，和 Clash Verge 的 7895–7899 错开。
+    #[cfg(target_os = "linux")]
+    pub mod ports {
+        pub const DEFAULT_REDIR: u16 = 7885;
+        pub const DEFAULT_TPROXY: u16 = 7886;
+        pub const DEFAULT_MIXED: u16 = 7887;
+        pub const DEFAULT_SOCKS: u16 = 7888;
+        pub const DEFAULT_HTTP: u16 = 7889;
     }
 }
 

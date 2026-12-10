@@ -527,9 +527,16 @@ fn create_ipc_server() -> Result<IpcHttpServer> {
 
     #[cfg(unix)]
     {
-        use platform_lib::{S_IRGRP, S_IROTH, S_IRUSR, S_IWGRP, S_IWOTH, S_IWUSR, mode_t};
+        use platform_lib::{S_IRGRP, S_IRUSR, S_IWGRP, S_IWUSR, mode_t};
+        #[cfg(not(target_os = "linux"))]
+        use platform_lib::{S_IROTH, S_IWOTH};
 
+        #[cfg(not(target_os = "linux"))]
         let mode: mode_t = platform_lib::mode_t::from(S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP | S_IROTH | S_IWOTH);
+        // MoonSage（92 审查低 9，只 Linux）：套接字 0660。单元里 Group= 是装服务那个用户的主组，服务以这个组跑，bind 出来的
+        // 套接字就是 root:<那个组>；别的本地用户（例如另开的一个普通账户）连不上，root 照连。认人那层另外再核一次（auth.rs）
+        #[cfg(target_os = "linux")]
+        let mode: mode_t = platform_lib::mode_t::from(S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
         let server = server.with_listener_mode(mode);
         Ok(server)
     }
@@ -646,10 +653,29 @@ fn create_ipc_router() -> Result<Router> {
                 Ok(requirements) => requirements,
                 Err(error) => return bad_request(format!("Invalid core requirements: {error}")),
             };
-            let _guard = OWNER_LIFECYCLE_LOCK.lock().await;
             // Omitting this header retains the original response with a service digest.
             let include_service_digest = ctx.headers.get("X-Service-Digest").is_none_or(|value| value != "false");
-            match crate::core::installation::inspect(&requirements, include_service_digest).await {
+            // MoonSage（92b 复看低 N5）：Linux 上只在判内核忙不忙时拿生命周期锁，算摘要（几十 MB）放到锁外，不挡同一时刻的
+            // StartClash、StageRuntime；摘要按文件缓存（installation.rs 的 digest）。别的平台照上游整段拿着锁
+            #[cfg(target_os = "linux")]
+            let inspected = {
+                let busy = {
+                    let _guard = OWNER_LIFECYCLE_LOCK.lock().await;
+                    crate::core::installation::busy().await
+                };
+                match busy {
+                    Ok(core_busy) => {
+                        crate::core::installation::report(&requirements, include_service_digest, core_busy).await
+                    }
+                    Err(error) => Err(error),
+                }
+            };
+            #[cfg(not(target_os = "linux"))]
+            let inspected = {
+                let _guard = OWNER_LIFECYCLE_LOCK.lock().await;
+                crate::core::installation::inspect(&requirements, include_service_digest).await
+            };
+            match inspected {
                 Ok(status) => ok_json(status),
                 Err(error) => service_unavailable(format!("Failed to inspect installation: {error:#}")),
             }

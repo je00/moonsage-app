@@ -69,6 +69,7 @@ pub async fn enhance_profiles() -> CmdResult<ValidationOutcome> {
 #[tracing::instrument(skip_all, level = "info", fields(url = %help::mask_url(&url), uid = tracing::field::Empty))]
 #[specta::specta]
 pub async fn import_profile(url: std::string::String, option: Option<PrfOption>) -> CmdResult {
+    super::moonsage_locked(crate::moonsage::autocfg::Action::ImportProfile)?; // MoonSage
     let item = &mut match PrfItem::from_url(&url, None, None, option.as_ref()).await {
         Ok(it) => it,
         Err(e) => {
@@ -122,6 +123,7 @@ pub async fn reorder_profile(active_id: std::string::String, over_id: std::strin
 #[tauri::command]
 #[specta::specta]
 pub async fn create_profile(item: ProfileCreate, file_data: Option<std::string::String>) -> CmdResult {
+    super::moonsage_locked(crate::moonsage::autocfg::Action::CreateProfile)?; // MoonSage
     let item: PrfItem = item.into();
     let file_data = file_data.map(String::from);
     match profiles_append_item_with_filedata_safe(&item, file_data).await {
@@ -140,7 +142,12 @@ pub async fn create_profile(item: ProfileCreate, file_data: Option<std::string::
 #[specta::specta]
 pub async fn update_profile(index: std::string::String, option: Option<PrfOption>) -> CmdResult {
     let index: String = index.into();
-    match feat::update_profile(&index, option.as_ref(), true).await {
+    let result = if crate::moonsage::refresh::is_managed(&index) {
+        crate::moonsage::autocfg::refresh_managed(&index).await
+    } else {
+        feat::update_profile(&index, option.as_ref(), true, None).await
+    };
+    match result {
         Ok(_) => Ok(()),
         Err(e) => {
             logging!(error, Type::Cmd, "update profile failed: {e:#}");
@@ -152,6 +159,7 @@ pub async fn update_profile(index: std::string::String, option: Option<PrfOption
 #[tauri::command]
 #[specta::specta]
 pub async fn delete_profile(index: std::string::String) -> CmdResult {
+    super::moonsage_locked(crate::moonsage::autocfg::Action::DeleteProfile(&index))?; // MoonSage
     let index: String = index.into();
     let profile_write_guard = PROFILE_WRITE_LOCK.lock().await;
 
@@ -393,6 +401,9 @@ impl From<ProfilePatch> for PrfItem {
 #[tracing::instrument(skip_all, level = "info", fields(target = ?profiles.current))]
 #[specta::specta]
 pub async fn patch_profiles_config(profiles: ProfileSelection) -> CmdResult<ValidationOutcome> {
+    if let Some(uid) = profiles.current.as_deref() {
+        super::moonsage_locked(crate::moonsage::autocfg::Action::SwitchProfile(uid))?; // MoonSage
+    }
     if CURRENT_SWITCHING_PROFILE
         .compare_exchange(false, true, Ordering::Acquire, Ordering::Relaxed)
         .is_err()
@@ -432,6 +443,14 @@ pub async fn patch_profiles_config_by_profile_index(profile_index: String) -> Cm
 #[tauri::command]
 #[specta::specta]
 pub async fn patch_profile(index: std::string::String, profile: ProfilePatch) -> CmdResult {
+    // MoonSage：只记选中的节点不算改设置
+    let settings = profile.url.is_some()
+        || profile.name.is_some()
+        || profile.desc.is_some()
+        || profile.option.is_some()
+        || profile.file.is_some()
+        || profile.itype.is_some();
+    super::moonsage_locked(crate::moonsage::autocfg::Action::PatchProfile { uid: &index, settings })?;
     let profile: PrfItem = profile.into();
     let index: String = index.into();
     let profiles = Config::profiles().await;

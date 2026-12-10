@@ -1,0 +1,32 @@
+{
+  "status": {
+    "version": "0.1.0-c95def1",
+    "node": "test-mac",
+    "started": "2026-11-17T08:31:00Z",
+    "exec": "relay",
+    "path": "udp",
+    "phase": "udp",
+    "pin": "auto",
+    "probe_mode": "ping",
+    "probe_target": "10.99.0.1",
+    "udp_entry": "main",
+    "tcp_available": true,
+    "down": false,
+    "down_since": "0001-01-01T00:00:00Z",
+    "tcp_since": "0001-01-01T00:00:00Z",
+    "next_try": "0001-01-01T00:00:00Z",
+    "lock_until": "0001-01-01T00:00:00Z",
+    "last_switch": "0001-01-01T00:00:00Z",
+    "last_switch_why": "",
+    "switches_24h": 0,
+    "interface": "utun7",
+    "awg_ok": true,
+    "endpoint": "127.0.0.1:51821",
+    "handshake": "2026-11-17T09:30:40Z",
+    "rx_bytes": 1000,
+    "tx_bytes": 2000,
+    "wstunnel_pid": 0,
+    "profile_refreshed": "2026-11-17T09:21:00Z",
+    "profile_failed": "0001-01-01T00:00:00Z"
+  }
+}

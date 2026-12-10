@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url'
 export const developmentServiceDirectoryEnvironment =
   'CLASH_VERGE_DEV_SERVICE_DIR'
 const repositoryRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+// MoonSage（Z9c D8）：特权服务只从本仓库派生的 crate 编（MOONSAGE.md「打包要的几样」），不去兄弟目录
 const serviceRepository = resolve(
   repositoryRoot,
-  '..',
+  'crates',
   'clash-verge-service-ipc',
 )
 const serviceManifest = join(serviceRepository, 'Cargo.toml')
@@ -78,9 +79,9 @@ export async function prepareDevelopmentService() {
     }
   }
   const executables = [
-    'clash-verge-service',
-    'clash-verge-service-install',
-    'clash-verge-service-uninstall',
+    'moonsage-service',
+    'moonsage-service-install',
+    'moonsage-service-uninstall',
     'service-integration-driver',
   ].map((name) => {
     const executable = artifacts.get(name)
@@ -107,14 +108,15 @@ export async function ensureDevelopmentService({
   const extension = platform === 'win32' ? '.exe' : ''
   const installer = join(
     serviceDirectory,
-    `clash-verge-service-install${extension}`,
+    `moonsage-service-install${extension}`,
   )
   const host = execFileSync('rustc', ['-vV'], { encoding: 'utf8' }).match(
     /^host: (.+)$/m,
   )?.[1]
   if (!host) throw new Error('rustc did not report its host target')
   const args = ['--prepare-install', '--ensure']
-  for (const name of ['verge-mihomo', 'verge-mihomo-alpha']) {
+  // MoonSage：只带正式版内核，不带 alpha（D8）
+  for (const name of ['verge-mihomo']) {
     args.push(
       '--core',
       `${name}${extension}`,

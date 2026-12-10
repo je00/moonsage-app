@@ -2,6 +2,7 @@ import {
   ComputerRounded,
   TroubleshootRounded,
   HelpOutlineRounded,
+  ShieldRounded,
   SvgIconComponent,
 } from '@mui/icons-material'
 import {
@@ -17,7 +18,9 @@ import {
 import { useState, useMemo, memo, FC } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { KillswitchTab } from '@/components/moonsage/killswitch/killswitch-panel'
 import ProxyControlSwitches from '@/components/shared/proxy-control-switches'
+import { useKillswitchTabText } from '@/hooks/use-killswitch'
 import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useSystemState } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
@@ -41,12 +44,13 @@ const TabButton: FC<TabButtonProps> = memo(
       onClick={onClick}
       sx={{
         cursor: 'pointer',
-        px: 2,
+        // MoonSage：多了「断网保护」页签，三个挤在半宽的卡里：内边距收窄、字不折行（z8-mac 实物核，Z8h 方案）
+        px: 1,
         py: 1,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: 1,
+        gap: 0.5,
         bgcolor: isActive ? 'primary.main' : 'background.paper',
         color: isActive ? 'primary.contrastText' : 'text.primary',
         borderRadius: 1.5,
@@ -73,7 +77,11 @@ const TabButton: FC<TabButtonProps> = memo(
       }}
     >
       <Icon fontSize="small" />
-      <Typography variant="body2" sx={{ fontWeight: isActive ? 600 : 400 }}>
+      <Typography
+        variant="body2"
+        noWrap
+        sx={{ fontWeight: isActive ? 600 : 400 }}
+      >
         {label}
       </Typography>
       {hasIndicator && (
@@ -84,8 +92,8 @@ const TabButton: FC<TabButtonProps> = memo(
             borderRadius: '50%',
             bgcolor: isActive ? '#fff' : 'success.main',
             position: 'absolute',
-            top: 8,
-            right: 8,
+            top: 4,
+            right: 4,
           }}
         />
       )}
@@ -147,6 +155,8 @@ export const ProxyTunCard: FC = () => {
   const { indicator: systemProxyIndicator } = useSystemProxyState()
 
   const { enable_tun_mode } = verge ?? {}
+  // MoonSage：第三个页签「断网保护」（Z8h 方案）
+  const killswitch = useKillswitchTabText()
 
   const handleError = (err: unknown) => {
     showNotice.error(err)
@@ -158,6 +168,9 @@ export const ProxyTunCard: FC = () => {
   }
 
   const tabDescription = useMemo(() => {
+    if (activeTab === 'killswitch') {
+      return { text: killswitch.text, tooltip: killswitch.tooltip }
+    }
     if (activeTab === 'system') {
       return {
         text: systemProxyIndicator
@@ -175,7 +188,15 @@ export const ProxyTunCard: FC = () => {
         tooltip: t('home.components.proxyTun.tooltips.tunMode'),
       }
     }
-  }, [activeTab, systemProxyIndicator, enable_tun_mode, isTunModeAvailable, t])
+  }, [
+    activeTab,
+    systemProxyIndicator,
+    enable_tun_mode,
+    isTunModeAvailable,
+    t,
+    killswitch.text,
+    killswitch.tooltip,
+  ])
 
   return (
     <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%' }}>
@@ -200,8 +221,15 @@ export const ProxyTunCard: FC = () => {
           isActive={activeTab === 'tun'}
           onClick={() => handleTabChange('tun')}
           icon={TroubleshootRounded}
-          label={t('settings.sections.system.toggles.tunMode')}
+          label={t('moonsage.killswitch.tabTun')}
           hasIndicator={enable_tun_mode! && isTunModeAvailable}
+        />
+        <TabButton
+          isActive={activeTab === 'killswitch'}
+          onClick={() => handleTabChange('killswitch')}
+          icon={ShieldRounded}
+          label={t('moonsage.killswitch.name')}
+          hasIndicator={killswitch.indicator}
         />
       </Stack>
 
@@ -229,15 +257,19 @@ export const ProxyTunCard: FC = () => {
           borderRadius: 2,
         }}
       >
-        <ProxyControlSwitches
-          onError={handleError}
-          label={
-            activeTab === 'system'
-              ? t('settings.sections.system.toggles.systemProxy')
-              : t('settings.sections.system.toggles.tunMode')
-          }
-          noRightPadding={true}
-        />
+        {activeTab === 'killswitch' ? (
+          <KillswitchTab />
+        ) : (
+          <ProxyControlSwitches
+            onError={handleError}
+            label={
+              activeTab === 'system'
+                ? t('settings.sections.system.toggles.systemProxy')
+                : t('settings.sections.system.toggles.tunMode')
+            }
+            noRightPadding={true}
+          />
+        )}
       </Box>
     </Box>
   )

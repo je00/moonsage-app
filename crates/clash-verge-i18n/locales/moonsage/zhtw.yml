@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "斷網保護僅用於啟用代理時防止外洩"
+      proxyRemoved: "斷網保護仍開啟，可關閉以恢復直連"
+  autocfg:
+    subscriptionWithdrawn: "伺服器已撤除這台裝置的代理。「{name}」將停止更新，可以刪除。"
+    err:
+      profileNotVerified: "更新本機訂閱前，請先重新整理並驗證裝置設定檔。"

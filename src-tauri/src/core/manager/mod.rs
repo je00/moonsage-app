@@ -284,6 +284,11 @@ impl CoreManager {
     pub async fn init(&self) -> Result<bool> {
         const MAX_PORT_FALLBACK_RETRIES: usize = 3;
 
+        // MoonSage：Clash Verge 开着时不起内核、也不走下面的换端口重试，等它退了再起（Z8g 方案第一节 4）
+        if crate::moonsage::migrate::hold_core_for_clash_verge() {
+            return Ok(false);
+        }
+
         if let Some(reason) = crate::config::Config::startup_core_block_reason() {
             anyhow::bail!("core startup blocked after mixed proxy port fallback failure: {reason}");
         }

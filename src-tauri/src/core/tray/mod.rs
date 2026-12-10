@@ -92,36 +92,24 @@ impl TrayState {
         Self::default_icon(verge, kind)
     }
 
-    #[allow(clippy::missing_const_for_fn)]
+    // MoonSage：月亮表示内网（弯月 UDP、满月 TCP、灰色断开、切换中交替），外框表示上网方式（普通无框、系统代理虚线、TUN 实线）（Z8c 方案第一节 2）
     fn default_icon(verge: &IVerge, kind: IconKind) -> (bool, Cow<'_, [u8]>) {
+        use crate::moonsage::{poller, tray_icon};
+        // tray_icon 只在 macOS 的设置里有（Windows 上编不过 cfg!，Z9c 头一次编 Windows 撞上）
         #[cfg(target_os = "macos")]
-        {
-            let is_mono = verge.tray_icon.as_deref().unwrap_or("monochrome") == "monochrome";
-            if is_mono {
-                return (
-                    false,
-                    match kind {
-                        IconKind::Common => Cow::Borrowed(include_bytes!("../../../icons/tray-icon-mono.ico")),
-                        IconKind::SysProxy => {
-                            Cow::Borrowed(include_bytes!("../../../icons/tray-icon-sys-mono-new.ico"))
-                        }
-                        IconKind::Tun => Cow::Borrowed(include_bytes!("../../../icons/tray-icon-tun-mono-new.ico")),
-                    },
-                );
-            }
-        }
-
+        let mono = verge.tray_icon.as_deref().unwrap_or("monochrome") == "monochrome";
         #[cfg(not(target_os = "macos"))]
-        let _ = verge;
-
-        (
-            false,
-            match kind {
-                IconKind::Common => Cow::Borrowed(include_bytes!("../../../icons/tray-icon.ico")),
-                IconKind::SysProxy => Cow::Borrowed(include_bytes!("../../../icons/tray-icon-sys.ico")),
-                IconKind::Tun => Cow::Borrowed(include_bytes!("../../../icons/tray-icon-tun.ico")),
-            },
-        )
+        let mono = {
+            let _ = verge;
+            false
+        };
+        let kind = match kind {
+            IconKind::Common => tray_icon::Kind::Common,
+            IconKind::SysProxy => tray_icon::Kind::SysProxy,
+            IconKind::Tun => tray_icon::Kind::Tun,
+        };
+        let (state, frame) = poller::tray_frame();
+        (false, Cow::Borrowed(tray_icon::bytes(state, frame, kind, mono)))
     }
 }
 
@@ -314,8 +302,8 @@ impl Tray {
             |(main, rest)| format!("{main}+{}", rest.split('.').next().unwrap_or("")),
         );
 
-        let tooltip = format!(
-            "Clash Verge {}\n{}: {}\n{}: {}\n{}: {}",
+        let mut tooltip = format!(
+            "MoonSage {}\n{}: {}\n{}: {}\n{}: {}",
             reassembled_version,
             sys_proxy_text,
             switch_str(system_proxy),
@@ -324,6 +312,23 @@ impl Tray {
             profile_text,
             current_profile_name
         );
+        // MoonSage：断网保护开着却断着外网、临时直连中时多一句（Z8h 方案）
+        let snap = crate::moonsage::poller::snapshot();
+        if let Some(tip) = crate::moonsage::killswitch::tray_tip(&snap) {
+            tooltip.push('\n');
+            tooltip.push_str(&tip);
+        }
+        // MoonSage（Z9c C8）：Windows 托盘没有标题，临时直连的倒计时放提示文字的第一行；提示文字自己截到 127 个
+        // UTF-16 码元以内
+        #[cfg(windows)]
+        let tooltip = {
+            let cd = crate::moonsage::tray_ks::countdown(&snap, crate::moonsage::poller::now_ms());
+            let t = cd.map_or_else(
+                || tooltip.clone(),
+                |c| format!("{}\n{tooltip}", crate::moonsage::tray_ks::countdown_line(&c)),
+            );
+            crate::moonsage::tray_text::cap_utf16(&t, crate::moonsage::tray_text::TOOLTIP_MAX_UTF16)
+        };
 
         let Some(tray) = app_handle.tray_by_id(TRAY_ID) else {
             logging!(warn, Type::Tray, "Failed to update tray tooltip: tray not found");
@@ -828,7 +833,11 @@ async fn create_tray_menu(
 
     let separator = &PredefinedMenuItem::separator(app_handle)?;
 
+    // MoonSage：「内网」一组放在仪表板下面（Z8k 起含断网保护的勾选和临时直连）
+    let moonsage_group = crate::moonsage::tray_menu::build(app_handle)?;
     let mut menu_items: Vec<&dyn IsMenuItem<Wry>> = vec![open_window, separator];
+    menu_items.extend(moonsage_group.items());
+    menu_items.push(separator);
 
     if show_outbound_modes_inline {
         menu_items.extend_from_slice(&[
@@ -920,6 +929,9 @@ fn on_menu_event(_: &AppHandle, event: MenuEvent) {
         return;
     }
     if event.id.as_ref().is_empty() {
+        return;
+    }
+    if crate::moonsage::tray_menu::handle(event.id.as_ref()) {
         return;
     }
     AsyncHandler::spawn(|| async move {

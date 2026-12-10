@@ -1,0 +1,3 @@
+# 全局 Merge（测试）
+rules:
+  - DOMAIN,global.example,DIRECT

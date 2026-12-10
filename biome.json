@@ -46,7 +46,9 @@
       "!.changelog_backups",
       "!.github",
       "!.pnpm-lock.yaml",
-      "!.vfox"
+      "!.vfox",
+      "!src-tauri/src/moonsage/testdata",
+      "!crates/clash-verge-service-ipc"
     ]
   }
 }

@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "Kill-Switch erfordert einen Proxy"
+      proxyRemoved: "Kill-Switch aktiv. Für direkten Zugang ausschalten."
+  autocfg:
+    subscriptionWithdrawn: "Der Server hat den Proxy entfernt. „{name}“ erhält keine Updates mehr und kann gelöscht werden."
+    err:
+      profileNotVerified: "Aktualisiere und prüfe das Geräteprofil, bevor du dieses Abonnement aktualisierst."

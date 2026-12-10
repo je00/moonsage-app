@@ -1,0 +1,681 @@
+{
+  "nav": {
+    "intranet": "内 网"
+  },
+  "time": {
+    "secondsAgo": "{{n}} 秒前",
+    "minutesAgo": "{{n}} 分钟前",
+    "hoursAgo": "{{n}} 小时前",
+    "daysAgo": "{{n}} 天前"
+  },
+  "intranet": {
+    "title": "内网",
+    "notYet": "还没连上 moonsaged",
+    "connectedUdp": "已连接 · UDP",
+    "connectedUdpEntry": "已连接 · UDP {{entry}}",
+    "connectedTcp": "已连接 · TCP 备用线路",
+    "paren": "（{{reason}}）",
+    "switching": "UDP 不通，正在换线路 · {{secs}} 秒",
+    "down": "内网断开 · {{ago}}",
+    "reason": {
+      "pinnedTcp": "只用 TCP",
+      "retryIn": "UDP 被丢，{{n}} 分钟后再试",
+      "locked": "UDP 一直不稳，先走 TCP 到 {{time}}"
+    },
+    "address": "内网地址 {{address}}",
+    "handshake": "握手 {{ago}}",
+    "noHandshake": "还没握手",
+    "switches": "24 小时内切换 {{n}} 次",
+    "connect": "连接内网",
+    "pinLabel": "线路",
+    "pinHint": "改线路、连接或断开要输入这台电脑的管理员密码",
+    "pin": {
+      "auto": "自动",
+      "udp": "只用 UDP",
+      "tcp": "只用 TCP"
+    },
+    "lines": {
+      "title": "线路",
+      "udp": "UDP {{entry}}",
+      "udpPlain": "UDP",
+      "tcp": "TCP 备用线路",
+      "inUse": "在用",
+      "standby": "待命",
+      "standbyTcp": "待命 · 不占隧道",
+      "unavailable": "没装 wstunnel，用不了",
+      "down": "不通",
+      "off": "断开"
+    },
+    "logs": {
+      "title": "最近",
+      "empty": "还没有日志"
+    },
+    "doctor": {
+      "title": "诊断",
+      "run": "诊断",
+      "running": "正在诊断…",
+      "copy": "复制报告",
+      "copied": "已复制",
+      "allOk": "{{n}} 项全过",
+      "summary": "{{bad}} 处 ✗、{{warn}} 处 !",
+      "hint": "诊断要输入这台电脑的管理员密码",
+      "hintWin": "诊断要在 Windows 的提权弹框（UAC）里点「是」"
+    },
+    "home": {
+      "in": "在家：{{network}} 的名字走家里内网",
+      "away": "在外：全部走 AWG",
+      "other": "在家直连：{{why}}"
+    },
+    "open": "打开",
+    "hint": {
+      "not_running": "第一次用要先装 moonsaged（以后由首次运行向导装）。",
+      "no_permission": "把这个用户加进 admin 组，或换管理员账户登录。",
+      "bad_reply": "升级 moonsaged 或 App，让两边版本一致。",
+      "no_reply": "moonsaged 卡住了，可以在终端里重启它：sudo launchctl kickstart -k system/io.github.je00.moonsaged",
+      "daemon": "",
+      "no_permissionWin": "这个账户不是管理员：换管理员账户登录，或把它加进 Administrators 组。",
+      "no_replyWin": "moonsaged 卡住了：在管理员终端里跑 Restart-Service MoonSage，或者重启电脑。",
+      "not_service": "控制口被别的程序占了：重启电脑；还是这样就重新运行 MoonSage 的安装程序。",
+      "no_permissionLinux": "到 设置 → MoonSage → 「MoonSage 服务」完成设置。若仍无权限，请将此账户加入上面显示的组，再注销重登。找不到 sudo 或 wheel 时，请管理员创建 wheel 组并重启 MoonSage 服务。",
+      "no_replyLinux": "moonsaged 卡住了：在终端里跑 sudo systemctl restart moonsage，或者重启电脑。"
+    },
+    "linkDown": "内网已手动断开 · {{ago}}",
+    "ifaceBusy": "断开：网卡没起来",
+    "ifaceBusyDetail": "{{why}}：先在 AmneziaWG 里断开它",
+    "pausedDetail": "不探测、不切换、不上报",
+    "pinHintWin": "改线路、连接或断开要在 Windows 的提权弹框（UAC）里点「是」",
+    "profilePending": "档案有更新。到面板重新下载档案后导入。"
+  },
+  "about": {
+    "title": "许可证和源码",
+    "basedOn": "MoonSage 从 Clash Verge Rev 派生并修改，和它一样按 GPL-3.0 发布。源码随安装包一起发布；改过哪些上游文件见源码里的 MOONSAGE-CHANGES.md。"
+  },
+  "config": {
+    "title": "MoonSage",
+    "auto": "自动配置",
+    "autoDesc": "订阅、覆写、虚拟网卡、DNS 跟着面板走，锁定不能改。关掉就是手动配置，和原版一样自己改。",
+    "noFacts": "还没从 moonsaged 取到档案：取到以后自动配置才起作用，这之前都能改",
+    "node": "本机节点",
+    "profile": "客户端档案",
+    "profileAt": "{{time}} 取到",
+    "profileNever": "还没取到",
+    "doctor": "诊断",
+    "doctorOpen": "到「内网」页运行",
+    "home": {
+      "title": "在家直连",
+      "unknown": "moonsaged 没报",
+      "ask": "这是家里的网络吗？",
+      "yes": "是",
+      "no": "否",
+      "hint": "回答要输入这台电脑的管理员密码",
+      "state": {
+        "home": "在家：{{network}} 的名字走家里内网",
+        "away": "在外：走 AWG",
+        "ask": "等你确认",
+        "pending": "已报给面板、等确认",
+        "off": "关了",
+        "none": "面板没登记家里网络"
+      },
+      "label": {
+        "on": "开",
+        "onNetwork": "开 · {{network}}",
+        "off": "关",
+        "none": "面板没登记"
+      },
+      "hintWin": "回答要在 Windows 的提权弹框（UAC）里点「是」"
+    },
+    "confirm": {
+      "toManual": {
+        "title": "改成手动配置？",
+        "body": "订阅、覆写、虚拟网卡、DNS 都解锁，可以自己改；以后面板上改了，这台电脑不再自动跟上。内网和内网保底规则照常。",
+        "ok": "改成手动配置"
+      },
+      "toAuto": {
+        "title": "改回自动配置？",
+        "body": "换回本节点的订阅，虚拟网卡、DNS 照面板配好；手动改过的上网设置会被盖掉，自己加的订阅留着。",
+        "ok": "改回自动配置"
+      }
+    },
+    "locked": "自动配置",
+    "lockedTip": "自动配置下锁住了，点这里到设置改成手动配置",
+    "tunLocked": "自动配置：按面板部署向导配好，已锁定。要改去面板，或到「设置 → MoonSage」改成手动配置。",
+    "tunFloor": "内网网段、VPS 地址也排除：内网的包直接进 AWG，不经虚拟网卡（内网保底规则一直加着）",
+    "dnsLocked": "自动配置下用面板订阅里的",
+    "bannerAuto": "自动配置：订阅、覆写、虚拟网卡、DNS 都跟着面板上本机节点的设置走，已锁定。",
+    "bannerManual": "手动配置：订阅、覆写、虚拟网卡、DNS 都自己改，和原版一样。内网保底规则一直加着；改成会断内网的样子会先提醒。",
+    "toManual": "改成手动配置",
+    "toAuto": "改回自动配置",
+    "notUsed": "自动配置下不用",
+    "floor": {
+      "title": "内网保底规则",
+      "tag": "自带",
+      "on": "一直开着",
+      "desc": "最后加，覆写改不掉：内网网段、内网名字走 AWG 网卡，VPS 地址和 moonsaged、wstunnel 直连，前门名字不走 fake-ip"
+    },
+    "reminder": "这几项内网要用，改了也会由内网保底照样加上：{{items}}",
+    "subFailed": "上次更新失败，用的是 {{time}} 那份",
+    "tunUnavailable": "虚拟网卡开不了：这台电脑还没装系统服务（首次运行向导会装），内网照通。",
+    "bundle": {
+      "title": "MoonSage 服务",
+      "versions": "装的 {{installed}}，App 带的 {{bundled}}",
+      "notInstalled": "没装",
+      "upgrade": "升级",
+      "replace": "换成 App 带的这份",
+      "noBundle": "这个 App 没带 MoonSage 服务（开发构建）",
+      "prompt": "MoonSage 服务有新版本 {{version}}：到设置 → MoonSage 升级",
+      "installed": "MoonSage 服务装好了",
+      "setup": "完成设置"
+    },
+    "outdated": "MoonSage 服务版本太旧，升级以后自动配置"
+  },
+  "enroll": {
+    "notEnrolled": "这台还没登记",
+    "notEnrolledDetail": "设备 {{name}} 在等批准，二维码在向导里",
+    "welcome": "欢迎使用 MoonSage",
+    "steps": {
+      "register": "登记这台电脑",
+      "connect": "连上内网和订阅",
+      "killswitch": "断网保护"
+    },
+    "approveTitle": "在面板上批准这台电脑",
+    "approveHelp": "在自己的面板上打开批准新设备页，粘贴登记码，也可在服务器上用命令行批准。",
+    "scan": "用已连内网的手机扫",
+    "name": "设备名",
+    "fingerprint": "公钥指纹",
+    "fingerprintHelp": "面板确认页上显示的要和它一样",
+    "copyCode": "复制登记码",
+    "copied": "登记码已复制",
+    "waiting": "等你批准…批准后自动连上内网、加上订阅，不用再做别的。",
+    "expiresIn": "登记码 {{left}} 后作废",
+    "codeGone": "二维码已作废（5 分钟）。刚才批准了的话，{{until}} 前还会接上；没批准就重新生成。",
+    "void": {
+      "expired": "登记码已作废",
+      "cancelled": "登记已撤销",
+      "failed": "批准了，但这台电脑用不了这份配置",
+      "bad_reply": "前门回的不是登记档案"
+    },
+    "renew": "重新生成登记码",
+    "cancel": "撤销登记",
+    "pollErr": "问前门出错（接着问）：{{err}}",
+    "form": {
+      "help": "本机生成钥匙，私钥不离开这台电脑；生成后用已连内网的设备扫码批准。要输一次管理员密码。",
+      "nameHelp": "字母、数字、点、下划线、连字符；面板批准时还能改",
+      "front": "服务器配对地址",
+      "frontHelp": "域名或公网 IPv4，可以带端口，如 203.0.113.5:8444。",
+      "more": "更多",
+      "panel": "面板地址",
+      "panelHelp": "可选。填写面板的 HTTP(S) 地址，生成打开批准页的二维码。",
+      "start": "生成登记码",
+      "helpWin": "本机生成钥匙，私钥不离开这台电脑；生成后用已连内网的设备扫码批准。要在提权弹框（UAC）里点一次「是」。",
+      "helpLinux": "本机生成钥匙，私钥不离开这台电脑；生成后用已连内网的设备扫码批准。要输一次管理员密码：这一次连 AmneziaWG、MoonSage 服务和上网内核一起装好（要几分钟）。"
+    },
+    "notInstalled": {
+      "title": "先装内网服务",
+      "help": "还没装 MoonSage 的内网服务（moonsaged）。在终端里进安装包所在的目录，跑这一行：",
+      "after": "装好以后这里自动往下走。",
+      "helpWin": "还没装 MoonSage 的内网服务（moonsaged）：重新运行 MoonSage 的安装程序，装好以后回到这里。"
+    },
+    "error": "看不到 moonsaged：{{message}}",
+    "importLink": "已有面板下载的节点配置？导入文件",
+    "import": {
+      "title": "导入面板下载的节点配置",
+      "help": "选面板下载的 *-main.conf（旁边要有同名的 *-backup1.conf），再贴这个节点的订阅链接。要输一次管理员密码。",
+      "file": "选 *-main.conf",
+      "chosen": "已选：{{file}}",
+      "link": "订阅链接",
+      "linkHelp": "面板节点卡片上那个，https:// 开头",
+      "go": "导入",
+      "busy": "正在导入…",
+      "helpWin": "选面板下载的 *-main.conf（旁边要有同名的 *-backup1.conf），再贴这个节点的订阅链接。要在提权弹框（UAC）里点一次「是」。"
+    },
+    "done": {
+      "title": "已连上内网",
+      "detail": "节点 {{node}}，内网地址 {{address}}",
+      "sub": "订阅已自动加上：MoonSage · {{node}}",
+      "subPending": "正在加本节点的订阅…",
+      "tunService": "开虚拟网卡要装一个系统服务",
+      "tunInstall": "安装",
+      "tunReady": "虚拟网卡的系统服务已装好",
+      "intranetOnly": "这台设备只连内网，上网照旧走本机。"
+    },
+    "next": "下一步",
+    "back": "上一步",
+    "later": "以后再说",
+    "finish": "完成",
+    "enterWizard": "登记这台电脑",
+    "banner": "这台还没登记：到向导里扫码登记，或导入面板下载的配置",
+    "copy": "复制",
+    "stopped": "这台已经装好了（登记过或导入过），只是 moonsaged 没在跑：终端里 sudo launchctl kickstart -k system/io.github.je00.moonsaged，或者重启电脑。",
+    "install": {
+      "title": "装 MoonSage 服务",
+      "help": "这台电脑还没装 MoonSage 的内网服务（moonsaged）。App 里带着 {{version}}，点下面的按钮装上，要输一次电脑的密码。",
+      "button": "安装 MoonSage 服务",
+      "after": "装好以后这里自动往下走。"
+    },
+    "moveApp": {
+      "title": "先把 MoonSage 放进「应用程序」",
+      "titleWin": "MoonSage 服务跟着安装程序装",
+      "titleLinux": "MoonSage 的安装有问题"
+    },
+    "stoppedWin": "这台已经装好了（登记过或导入过），只是 moonsaged 没在跑：在管理员终端里跑 Start-Service MoonSage，或者重启电脑。",
+    "stoppedLinux": "这台已经装好了（登记过或导入过），只是 moonsaged 没在跑：在终端里跑 sudo systemctl start moonsage，或者重启电脑。",
+    "codeOnly": "此二维码包含登记码。",
+    "secretCode": "登记码和二维码是长期秘密。只当面扫码，或直接贴到自己的面板、SSH 会话。请勿截图或通过聊天工具转发。",
+    "startOffline": "离线导入",
+    "offlineWaiting": "批准后，下载档案文件并在本机导入。",
+    "pickProfile": "选择档案文件",
+    "profileImported": "档案已导入，请删掉手头的档案文件。"
+  },
+  "devices": {
+    "tab": {
+      "status": "状态",
+      "devices": "设备"
+    },
+    "view": {
+      "graph": "图",
+      "list": "列表"
+    },
+    "retest": "重测",
+    "retesting": "正在测…",
+    "retestOne": "重测这台",
+    "side": {
+      "outbound": "我可访问 · {{n}}",
+      "inbound": "可访问我 · {{n}}"
+    },
+    "search": "搜名称、地址、端口",
+    "sep": "、",
+    "sepParts": "；",
+    "local": "本机",
+    "localSub": "{{address}}",
+    "hub": "VPS",
+    "hubSub": "中心网关",
+    "more": "+{{n}} 台",
+    "moreSub": "在线 {{online}} · 离线 {{offline}}",
+    "moreUnseen": "暂时看不到",
+    "moreFilter": "图上收起的 {{n}} 台",
+    "clearFilter": "看全部",
+    "card": {
+      "unseen": "— 暂时看不到",
+      "bad": "端口不通 · {{ports}}",
+      "off": "离线 · {{ago}}",
+      "never": "离线 · 从没连上过",
+      "quiet": "VLESS · 没流量",
+      "unknown": "看不出在不在线",
+      "traffic": "VLESS · 有流量",
+      "connected": "正在连 · {{service}}",
+      "ok": "可用 · {{rtt}}",
+      "pingOk": "可用 · ping 通",
+      "pingNoReply": "在线 · ping 没回",
+      "notProbed": "在线 · 没探",
+      "online": "在线"
+    },
+    "service": {
+      "ssh": "SSH",
+      "web": "网页",
+      "smb": "文件共享",
+      "rdp": "远程桌面",
+      "vnc": "屏幕共享"
+    },
+    "online": {
+      "unseen": "暂时看不到",
+      "hub": "中心",
+      "recent": "在线 · {{ago}}",
+      "idle": "离线 · {{ago}}",
+      "never": "离线 · 从没连上过",
+      "traffic": "VLESS · 有流量",
+      "quiet": "VLESS · 没流量",
+      "unknown": "看不出"
+    },
+    "port": {
+      "notProbed": "没探 · 点重测",
+      "reason": {
+        "inbound_only": "只能它访问本机，不探",
+        "online_unknown": "看不出在不在线，不探",
+        "offline": "离线，不探",
+        "no_address": "没有内网地址，不探",
+        "outside_network": "地址不在内网网段，不探",
+        "ranges": "范围授权，不逐个探",
+        "udp_only": "只授权了 UDP 端口，不探",
+        "unknown_scope": "授权范围看不懂，不探",
+        "no_ports": "没有写明的端口，不探"
+      },
+      "ok": "{{port}} 通 · {{rtt}}",
+      "fail": {
+        "refused": "{{port}} 拒绝",
+        "timeout": "{{port}} 没应答",
+        "unreachable": "{{port}} 不可达",
+        "error": "{{port}} 不通"
+      },
+      "pingOk": "ping 通 · {{rtt}}（全范围，只 ping）",
+      "pingOkRanged": "ping 通 · {{rtt}}",
+      "pingNoReplyRanged": "ping 没回",
+      "ping": {
+        "no_reply": "ping 没回（全范围，只 ping）",
+        "no_permission": "ping 要 root，没探"
+      },
+      "skipped": "另 {{n}} 个端口没探（每台最多 5 个）",
+      "ranges": "端口段不逐个探",
+      "udp": "UDP 不探",
+      "measuredAgo": "（{{n}} 分钟前测的）"
+    },
+    "conn": {
+      "in": "它连本机 {{service}}",
+      "out": "本机连它 {{service}}",
+      "title": "正在连",
+      "none": "没有"
+    },
+    "line": {
+      "down": {
+        "daemon": "断了 · 正在换线路",
+        "unreachable": "断了 · 设备接口和探测口都不回",
+        "link_down": "手动断开了"
+      },
+      "tcp": "TCP 备用线路",
+      "udp": "UDP {{entry}}"
+    },
+    "entry": {
+      "main": "主入口",
+      "backup1": "备用 1",
+      "backup2": "备用 2"
+    },
+    "path": "路径（实测）",
+    "route": {
+      "title": "走哪条路",
+      "badge": "直连",
+      "direct": "直连（{{via}}）",
+      "directRtt": "直连（{{via}}），往返 {{rtt}} 毫秒",
+      "handshake": "路通了（{{via}}），在握手；包还经 VPS",
+      "handshakeNoVia": "路通了，在握手；包还经 VPS",
+      "trying": "在打洞；包经 VPS",
+      "heard": "对方在；包经 VPS",
+      "waiting": "等回音；包经 VPS",
+      "silent": "没回音（多半没装新版或不在线）；包经 VPS",
+      "relay": "包经 VPS",
+      "fails": "；连着 {{n}} 轮没打通",
+      "retryIn": "；连着 {{n}} 轮没打通，{{min}} 分钟后再打",
+      "notListed": "经 VPS（不在直连名单里：面板上两台互相放行、全部端口都放行，才进名单）",
+      "via": {
+        "ipv6": "IPv6",
+        "lan": "局域网",
+        "ipv4": "公网 IPv4"
+      }
+    },
+    "seg": {
+      "one": "本机 → VPS",
+      "two": "VPS → {{name}}",
+      "three": "{{name}} 的端口",
+      "unseen2": "本机连不上 VPS，暂时问不到",
+      "isVps": "对方就是 VPS，这一段不用看",
+      "recent": "对方在线 · {{ago}}握过手",
+      "idle": "对方离线 · 上次握手 {{ago}}",
+      "never": "对方从没连上过 VPS",
+      "unknown": "VPS 暂时读不到它在不在线",
+      "unseen3": "等第 1 段恢复后再探"
+    },
+    "conclusion": {
+      "line_down": "断在第 1 段：本机到 VPS 断了，不是 {{name}} 的问题。等本机线路通了再看。",
+      "vless": "它是 VLESS 设备，只能访问本机，看不出在不在线，只知道最近有没有流量。",
+      "offline": "断在第 2 段：对方离线（上次握手 {{ago}}）。合盖、关机都会这样，不算故障。",
+      "never": "断在第 2 段：对方从没连上过 VPS。设备是不是还没装好、没开机？",
+      "online_unknown": "第 2 段看不出：VPS 暂时读不到在线状态，端口也就没探。",
+      "inbound_only": "前两段通。它可以访问本机；本机没有访问它的授权，不探端口。",
+      "ping_no_reply": "前两段通；ping 没回。很多系统默认不回 ping，不能据此说不通。",
+      "ok_partial": "三段都通（探过的端口都通；端口段、UDP、多出来的端口没逐个探）。",
+      "ok": "三段都通。",
+      "not_probed": "前两段通；端口还没探，点「重测这台」。",
+      "no_probe": "前两段通；{{why}}。",
+      "ports_refused": "断在第 3 段：{{refused}} 拒绝连接：对方在，端口上没有服务在听。",
+      "ports_silent": "断在第 3 段：{{silent}} 没有应答：多半是对方防火墙没放行。",
+      "ports_mixed": "断在第 3 段：{{refused}} 拒绝连接（对方在，端口上没有服务在听）；{{silent}} 没有应答（多半是对方防火墙没放行）。"
+    },
+    "kind": {
+      "awg": "AWG",
+      "vless": "VLESS",
+      "vps": "VPS"
+    },
+    "direction": {
+      "mutual": "↔ 双向",
+      "outbound": "→ 我可访问",
+      "inbound": "← 可访问我"
+    },
+    "dirShort": {
+      "mutual": "↔",
+      "outbound": "→",
+      "inbound": "←"
+    },
+    "grants": {
+      "title": "授权（面板配置）",
+      "out": "我可访问它",
+      "in": "它可访问我",
+      "none": "没有授权"
+    },
+    "act": {
+      "ssh": "复制 SSH 命令",
+      "web": "打开网页",
+      "rdp": "打开远程桌面",
+      "vnc": "打开屏幕共享",
+      "copy": "复制地址",
+      "pin": "置顶",
+      "unpin": "取消置顶",
+      "copied": "已复制"
+    },
+    "cols": {
+      "device": "设备 · 方向",
+      "online": "在线（VPS 看握手）",
+      "port": "端口（本机实测）",
+      "conn": "正在连",
+      "grant": "授权（面板）"
+    },
+    "sortNote": "排序：端口不通 → 正在连 → 置顶 → 在线 → 离线",
+    "legend": "实线 = 本机线路（实测）　虚线 = 面板授权的方向　● 可用 / 端口不通　○ 离线（睡眠、关机，不算问题）",
+    "panel": "在面板里看全网 ↗",
+    "selectHint": "点一台设备看它的路径",
+    "empty": "面板上没有和本机有关的授权。",
+    "emptySide": "这一边没有设备。",
+    "noMatch": "没有搜到。",
+    "banner": {
+      "title": "本机到 VPS 断了",
+      "daemon": "下面的设备暂时都看不到，不是它们的问题。正在换线路，一般 1 分钟内恢复。",
+      "unreachable": "下面的设备暂时都看不到，不是它们的问题：VPS 的设备接口连不上，探测口也 ping 不通。",
+      "noView": "还没取到过设备列表，等线路通了再看。",
+      "toStatus": "看线路 →"
+    },
+    "linkDown": "内网手动断开了：连上以后再看设备。",
+    "notReady": "moonsaged 还没起来，或这台还没登记：先到「状态」页签看一眼。",
+    "probeLimited": "刚测过，过几秒再点重测。",
+    "onlineUnavailable": "VPS 暂时读不到在线状态：在线一栏看不出，端口也就不探。",
+    "loading": "正在取设备…",
+    "error": "读不到设备：{{message}}",
+    "keepOld": "下面是上次取到的。",
+    "lineShort": {
+      "down": "✕ 断了",
+      "link_down": "手动断开"
+    },
+    "probeCut": "这一轮没探完（moonsaged 正忙），照上次测的显示；过一会儿再点重测。"
+  },
+  "migrate": {
+    "title": "从 Clash Verge 导入",
+    "help": "找到了 Clash Verge 的订阅和设置，可以导进来：订阅（自动配置下变灰，切到手动配置能用）、外观、热键、测速、系统代理、端口、代理模式。虚拟网卡、DNS、WebDAV 账号、启动脚本不导。Clash Verge 那边一个字不改。",
+    "autostart": "为了不两个一起起，会关掉 Clash Verge 的开机自启（以后在设置里能恢复）",
+    "running": "Clash Verge 还开着：两个会抢端口和虚拟网卡，先退出 Clash Verge（它设着开机自启的话，到它的设置里关掉）。MoonSage 等它退了自己接着起。",
+    "import": "导入",
+    "again": "再导一次（只补没导的）",
+    "skip": "跳过",
+    "done": "导入了：",
+    "restore": "恢复 Clash Verge 的开机自启",
+    "restoreHelp": "导入时关掉了它的开机自启，点这里放回去",
+    "restoreDone": "Clash Verge 的开机自启恢复了",
+    "tunConflict": "Clash Verge（或别的 mihomo）的虚拟网卡 {{names}} 也开着，两个会抢路由：在 Clash Verge 里关掉虚拟网卡并退出它。",
+    "helpLinux": "找到了 Clash Verge 的订阅和设置，可以导进来：订阅（自动配置下变灰，切到手动配置能用）、外观、热键、测速、系统代理、代理模式。端口不导（两个一起装着，各用各的端口）；虚拟网卡、DNS、WebDAV 账号、启动脚本不导。Clash Verge 那边一个字不改：它的开机自启、虚拟网卡在它的设置里关。"
+  },
+  "killswitch": {
+    "name": "断网保护",
+    "tabTun": "虚拟网卡",
+    "added": "MoonSage 加的",
+    "tooltip": "上网内核没开时，不让任何程序直连上网，防止真实 IP 泄露；任何时候都不许直连 DNS",
+    "settings": "断网保护设置",
+    "intro": "上网内核没开时，不让任何程序直连上网，防止真实 IP 泄露；任何时候都不许直连 DNS。开着就开机生效。",
+    "needService": "上网内核要经系统服务、以管理员身份跑，断网保护才认得它；没装系统服务时（内核以普通用户跑）永远认不出，一开就断外网。",
+    "title": {
+      "unknown": "看不到断网保护的现状：{{message}}",
+      "enroll": "这台还没登记：登记以后才能开断网保护",
+      "outdated": "这版 MoonSage 服务还没有断网保护：到设置 → MoonSage 升级",
+      "not_loaded": "断网保护开着，但规则没加上：现在跟关着一样",
+      "stuck": "断网保护的规则没撤掉：外网可能还断着",
+      "paused": "临时直连中：{{time}} 自动恢复（还剩 {{left}}）",
+      "pausedNoTime": "临时直连中，到点自动恢复",
+      "blocked": "断网保护开着：上网内核不在，外网已断（内网照通）",
+      "blockedUnrecognized": "断网保护开着：没认出上网内核，外网被拦着",
+      "blockedSidecar": "断网保护开着：认不出 App 自己跑的内核，外网被拦着",
+      "on": "断网保护开着：上网内核在跑，外网照常",
+      "off": "断网保护没开：上网内核不在时，程序会直连上网"
+    },
+    "problem": {
+      "error": "出错了：{{error}}",
+      "notLoaded": "规则没加载上，moonsaged 没说原因",
+      "stuck": "断网保护已经关了（或在临时直连），pf 里它的规则却还在，moonsaged 没说原因",
+      "otherAnchor": "另一套断网保护（pf 锚点 {{anchor}}）还加载着：两份都在时，先排到的那份说了算",
+      "notRecognized": "上网内核在跑，断网保护却没认出它（认的名字：{{names}}），外网被拦着",
+      "sidecar": "上网内核是 App 以普通用户身份跑的（没装系统服务），断网保护认不出它，外网会一直断着",
+      "coreStopped": "上网内核没在跑：外网断开是断网保护在起作用，真实 IP 不出去",
+      "coreGone": "上网内核不在：外网断开是断网保护在起作用，真实 IP 不出去",
+      "egress": "外网出口走 {{iface}}（物理网卡），不经虚拟网卡",
+      "blackhole": "{{warning}}",
+      "stuckWin": "断网保护已经关了（或在临时直连），WFP 里它的规则却还在，moonsaged 没说原因",
+      "stuckLinux": "断网保护已经关了（或在临时直连），nft 里它的表（inet moonsage）却还在，moonsaged 没说原因"
+    },
+    "fix": {
+      "error": "moonsaged 每 5 秒自己再试。一直这样，就到「内网」页点「诊断」，把报告发给管理员。",
+      "otherAnchor": "这份先开着别关；把另一套卸掉，卸了以后这份才管事。",
+      "notRecognized": "急用网先点「临时直连 5 分钟」；再到设置 → Clash 内核里点「重启内核」。还是认不出，就到「内网」页跑诊断，把报告发给管理员。",
+      "sidecar": "点「装系统服务」（要输一次电脑密码），装好以后内核以管理员身份跑，断网保护就认得它。装好以前先关掉断网保护，或者点「临时直连 5 分钟」。",
+      "coreStopped": "内核起来以后自动恢复上网。急用网（比如连酒店、机场 Wi-Fi 的认证页）点「临时直连 5 分钟」。",
+      "coreGone": "内核起来以后自动恢复上网。急用网（比如连酒店、机场 Wi-Fi 的认证页）点「临时直连 5 分钟」。",
+      "egress": "这时只有走系统代理的程序上得了网，别的程序直连会被拦。要所有程序都能上网，打开首页「网络设置」里的「虚拟网卡模式」；自动配置下它自己会开，没开多半是还没装系统服务。",
+      "blackholeCovered": "断网保护开着，这条缝已经堵上：内网的包不会从物理网卡出去。",
+      "blackholeOpen": "开着断网保护能堵上这条缝。",
+      "blackhole": "要彻底好：关掉占着这一段的那条隧道（多半是 AmneziaWG App 里的），重启电脑以后 MoonSage 会加上黑洞；占着的是家里的网卡（家里网段和内网撞了）的话，改路由器的网段。"
+    },
+    "row": {
+      "core": "上网内核",
+      "rules": "规则",
+      "egress": "外网出口",
+      "dns": "直连 DNS",
+      "awg": "内网网段",
+      "checked": "最近核对"
+    },
+    "value": {
+      "coreRunning": "在跑 · {{name}}（PID {{pid}}）",
+      "coreMissing": "没认出（认的名字：{{names}}）",
+      "rulesCore": "已加上：内核在跑，放行内核直连",
+      "rulesBlocked": "已加上：只放局域网、DHCP 和直连例外",
+      "rulesOff": "没加（关着）",
+      "rulesPaused": "撤了（临时直连）",
+      "rulesNone": "没加上",
+      "rulesStuck": "没撤掉：外网可能还断着",
+      "egressTunnel": "{{iface}} · 隧道网卡，已放行",
+      "egressPhysical": "{{iface}} · 物理网卡",
+      "dnsBlocked": "已拦",
+      "dnsOpen": "没拦",
+      "awgTunnelOnly": "{{cidrs}} 只走隧道"
+    },
+    "from": {
+      "none": "还没有地址，暂时不通",
+      "dohAgo": "DoH 解析 · {{ago}}",
+      "cacheAgo": "上次解析的 · {{ago}}",
+      "doh": "DoH 解析",
+      "cache": "上次解析的",
+      "seed": "初始值",
+      "ip": "本身是 IP"
+    },
+    "pause": "临时直连 5 分钟",
+    "pauseHelp": "酒店、机场 Wi-Fi 的认证页用，到点自动恢复。开、关保护和临时直连都要输电脑密码或按指纹。",
+    "resume": "现在恢复",
+    "installService": "装系统服务",
+    "confirm": {
+      "title": "这台电脑没装系统服务",
+      "body": "这台电脑没装系统服务，内核以普通用户跑，打开以后外网会全断：断网保护只认经系统服务、以管理员身份跑的内核。先装系统服务（要输一次电脑密码），装好以后再打开。",
+      "force": "仍然打开"
+    },
+    "exceptions": "直连例外",
+    "exceptionsHelp": "上网内核没开时也允许连",
+    "col": {
+      "domain": "地址",
+      "port": "端口",
+      "addrs": "解析到",
+      "source": "来源"
+    },
+    "source": {
+      "auto": "自动 · 客户端档案",
+      "manual": "手写"
+    },
+    "noManual": "还没有手写的例外。",
+    "add": {
+      "title": "添加一条",
+      "domain": "域名或 IPv4",
+      "port": "端口",
+      "proto": "协议",
+      "submit": "添加",
+      "badDomain": "地址写域名（例 www.example.com）或 IPv4：字母、数字、点、连字符，不要 https://、不要端口",
+      "badPort": "端口写 1–65535",
+      "dupManual": "这条已经在手写的例外里了",
+      "dupAuto": "自动例外里已经有这一条"
+    },
+    "delete": "删除这条",
+    "gaps": "已知的缝：开机到 MoonSage 服务起来前没有规则；上网内核退出到撤掉放行最多约 0.5 秒；内核在跑时，以管理员身份跑的程序主动绑物理网卡能直连；pf 被别的程序关掉、清掉后最多 5 秒补回；临时直连中服务起不来，就一直是直连。",
+    "notice": {
+      "on": "断网保护开了",
+      "off": "断网保护关了",
+      "paused": "临时直连 5 分钟，到点自动恢复",
+      "resumed": "断网保护恢复了",
+      "added": "例外加上了：{{rule}}",
+      "deleted": "例外删了：{{rule}}",
+      "slow": "命令跑完了，现状还没跟上：过几秒再看"
+    },
+    "wizard": {
+      "lead": "开了以后，上网内核（App 自带的）没在跑时，整台电脑上不了外网，真实 IP 不出去；内网照通。",
+      "pause": "酒店、机场 Wi-Fi 要先登录认证页时，点「临时直连 5 分钟」，到点自动恢复。",
+      "auth": "开、关、临时直连都要输电脑密码或按指纹，没密码的程序关不掉它。",
+      "later": "默认不开。以后在首页「网络设置」的「断网保护」页签，或设置 → 系统设置里也能开、关。"
+    },
+    "gapsWin": "已知的缝：打开断网保护时，已经开着的直连连接会立刻断（规则一换，系统重新核一遍）；开机头几秒、MoonSage 服务起来以前没有拦外网的规则；内核在跑时，它自己按规则直连的流量照样从物理网卡出；UAC 设成「从不通知」时，同账户的程序能不弹框提权改设置；Hyper-V 外部交换机上的虚拟机管不着；临时直连中服务起不来，就一直是直连。",
+    "gapsLinux": "已知的缝：开机到断网保护的开机单元加上规则之前没有规则；上网内核退出、重启到换好规则最多约 0.5 秒；只放特权服务里的上网内核（MoonSage 的，和装着的话迁移前那个代理软件的），别的 root 后台（apt、snap 更新）绑物理网卡直连会被拦；别的程序清掉 nft 规则（systemctl restart nftables 这类）后最多 5 秒补回，MoonSage 服务停着时一直没有；能造原始包的程序（root、容器）能借 IPv6 邻居发现带数据；临时直连中服务起不来，就一直是直连。",
+    "noProxy": {
+      "off": "这台设备没有配置代理。",
+      "offFix": "断网保护仅用于开启代理时防漏。",
+      "enabled": "服务端已撤掉本机代理，断网保护仍在拦截外网。",
+      "enabledFix": "关闭断网保护即可恢复直连。"
+    }
+  },
+  "leftover": {
+    "title": "上次退出没改回网络设置",
+    "message": "MoonSage 上次退出时没能把{{what}}改回去，现在上网内核又没在跑，电脑可能上不了网。改回去要管理员权限：点「修复」以后，系统会弹框要开机密码，框上写着「MoonSage 要把系统代理和 DNS 改回去」。",
+    "what": {
+      "both": "系统代理和 DNS",
+      "proxy": "系统代理",
+      "dns": "DNS"
+    },
+    "fix": "修复",
+    "later": "以后再说",
+    "fixed": "{{fixed}}改回去了",
+    "nothingLeft": "没有要改的了：系统代理、DNS 已经不指着 MoonSage，或者代理的口上有别的程序在用（那就不归 MoonSage 管）",
+    "partial": "{{fixed}}改回去了，{{left}}还没改回：再点「修复」重试，或者到系统设置的「网络」里手动改",
+    "notFixed": "没改成，{{left}}还是原样：再点「修复」重试，或者到系统设置的「网络」里手动改",
+    "writeFailed": "没改成：系统没让写入网络设置，{{left}}还是原样。再点「修复」重试，或者到系统设置的「网络」里手动改",
+    "manual": "{{left}}自动改不了，请到系统设置的「网络」里手动改",
+    "cancelled": "没改：认证框点了取消。要改就再点「修复」",
+    "notNeeded": "上网内核在跑，代理和 DNS 由它管，不用修",
+    "skipped": "没改：认证的时候上网内核在跑，代理和 DNS 交给它管"
+  },
+  "punct": {
+    "list": "、",
+    "label": "：",
+    "clause": "；",
+    "gap": "　"
+  },
+  "update": {
+    "mirror": "更新镜像地址",
+    "mirrorTip": "选填，给连不上 GitHub 的网络用：填一个 https 基地址，那里放着和 GitHub 发布页一样的文件（含 latest.json）。先试它，不行再试 GitHub；更新包照样核签名。",
+    "mirrorInvalid": "更新镜像地址要以 https:// 开头，不能带 ?、# 或账号"
+  }
+}

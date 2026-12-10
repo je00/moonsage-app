@@ -29,6 +29,7 @@ pub async fn restore_local_backup(filename: std::string::String) -> CmdResult<()
     feat::restore_local_backup(filename)
         .await
         .map_err(|error| super::proxy_aware_error(&error))
+        .map(|()| crate::moonsage::autocfg::after_restore()) // MoonSage：恢复完对账
 }
 
 #[tauri::command]

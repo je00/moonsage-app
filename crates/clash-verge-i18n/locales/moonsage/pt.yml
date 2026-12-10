@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "O interruptor de corte requer um proxy"
+      proxyRemoved: "Interruptor de corte ativo. Desative-o para aceder diretamente."
+  autocfg:
+    subscriptionWithdrawn: "O servidor removeu o proxy do dispositivo. «{name}» deixará de ser atualizado e pode ser eliminado."
+    err:
+      profileNotVerified: "Atualize e verifique o perfil do dispositivo antes de atualizar esta subscrição."

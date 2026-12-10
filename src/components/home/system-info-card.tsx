@@ -21,6 +21,7 @@ import {
 } from '@/hooks/use-update'
 import { useVerge } from '@/hooks/use-verge'
 import { getSystemInfo } from '@/services/cmds'
+import { MOONSAGE_UPDATES_ENABLED } from '@/services/moonsage-flags'
 import { showNotice } from '@/services/notice-service'
 import { version as appVersion } from '@root/package.json'
 
@@ -265,24 +266,28 @@ export const SystemInfoCard = () => {
             {getModeText()}
           </Typography>
         </Stack>
-        <Divider />
-        <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
-          <Typography variant="body2" color="text.secondary">
-            {t('home.components.systemInfo.fields.lastCheckUpdate')}
-          </Typography>
-          <Typography
-            variant="body2"
-            onClick={onCheckUpdate}
-            sx={{
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              fontWeight: 'medium',
-              '&:hover': { opacity: 0.7 },
-            }}
-          >
-            {lastCheckUpdateText}
-          </Typography>
-        </Stack>
+        {MOONSAGE_UPDATES_ENABLED && (
+          <>
+            <Divider />
+            <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
+              <Typography variant="body2" color="text.secondary">
+                {t('home.components.systemInfo.fields.lastCheckUpdate')}
+              </Typography>
+              <Typography
+                variant="body2"
+                onClick={onCheckUpdate}
+                sx={{
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                  fontWeight: 'medium',
+                  '&:hover': { opacity: 0.7 },
+                }}
+              >
+                {lastCheckUpdateText}
+              </Typography>
+            </Stack>
+          </>
+        )}
         <Divider />
         <Stack direction="row" sx={{ justifyContent: 'space-between' }}>
           <Typography variant="body2" color="text.secondary">

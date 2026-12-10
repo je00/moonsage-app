@@ -183,7 +183,7 @@ fn runtime_dir() -> PathBuf {
     Path::new(crate::IPC_PATH)
         .parent()
         .map(Path::to_path_buf)
-        .unwrap_or_else(|| PathBuf::from("/run/clash-verge-service"))
+        .unwrap_or_else(|| PathBuf::from("/run").join(crate::SERVICE_SLUG))
 }
 
 fn persistent_state_dir() -> std::io::Result<PathBuf> {
@@ -228,7 +228,7 @@ pub fn mihomo_ipc_path(identity: &OwnerIdentity) -> String {
                 } else {
                     crate::CHANNEL_IDENTITY.id
                 };
-                format!(r"\\.\pipe\verge-mihomo-{}-{}", channel_id, owner_key(identity))
+                format!(r"\\.\pipe\moonsage-mihomo-{}-{}", channel_id, owner_key(identity))
             }
 
             #[cfg(unix)]
@@ -249,7 +249,7 @@ pub fn mihomo_ipc_path(identity: &OwnerIdentity) -> String {
             } else {
                 crate::CHANNEL_IDENTITY.id
             };
-            format!(r"\\.\pipe\verge-mihomo-{}-{}", channel_id, owner_key(identity))
+            format!(r"\\.\pipe\moonsage-mihomo-{}-{}", channel_id, owner_key(identity))
         }
     }
 }
@@ -298,7 +298,7 @@ mod tests {
             sid: "S-1-5-21-1-2-3-1001".to_owned(),
         });
 
-        assert!(path.starts_with(r"\\.\pipe\verge-mihomo-test-"));
-        assert!(!path.contains("verge-mihomo-production"));
+        assert!(path.starts_with(r"\\.\pipe\moonsage-mihomo-test-"));
+        assert!(!path.contains("moonsage-mihomo-production"));
     }
 }

@@ -10,10 +10,44 @@ use windows_sys::Win32::{
     System::Diagnostics::ToolHelp::{
         CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
     },
+    System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
+    },
 };
 
+/// MoonSage（Z9c WG9 上机撞到）：同机的 Clash Verge 开着服务模式时，它的内核也叫 verge-mihomo.exe，只看名字就把它当成
+/// 「我们上一个服务进程留下的内核」、拒起第二个，MoonSage 就起不了内核。按映像的完整路径认：在我们 cores 目录里的才算；
+/// 取不到路径的照旧算（宁可多拒）。
+fn image_path(pid: u32) -> Option<std::path::PathBuf> {
+    use std::os::windows::ffi::OsStringExt as _;
+    let raw = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if raw.is_null() {
+        return None;
+    }
+    let process = unsafe { OwnedHandle::from_raw_handle(raw) };
+    let mut buf = vec![0u16; 32 * 1024];
+    let mut len = buf.len() as u32;
+    if unsafe { QueryFullProcessImageNameW(process.as_raw_handle(), PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut len) }
+        == 0
+    {
+        return None;
+    }
+    Some(std::ffi::OsString::from_wide(&buf[..len as usize]).into())
+}
+
+/// 映像在不在 core_dir 下（不分大小写，按路径段比）。
+pub(super) fn under_dir(image: &std::path::Path, dir: &std::path::Path) -> bool {
+    let lower = |p: &std::path::Path| p.to_string_lossy().to_lowercase().replace('/', "\\");
+    let (image, dir) = (lower(image), lower(dir));
+    let dir = dir.trim_end_matches('\\');
+    image.starts_with(dir) && image[dir.len()..].starts_with('\\')
+}
+
 pub(super) fn require_no_registered_services() -> Result<()> {
-    require_services_absent(&["clash_verge_service", "clash_verge_service_dev"])
+    require_services_absent(&[
+        crate::CHANNEL_IDENTITY.windows_service_name,
+        crate::OTHER_CHANNEL_IDENTITY.windows_service_name,
+    ])
 }
 
 fn require_services_absent(names: &[&str]) -> Result<()> {
@@ -80,8 +114,17 @@ pub(super) fn require_no_core_process(include_service: bool) -> Result<()> {
             .unwrap_or(entry.szExeFile.len());
         let name = String::from_utf16_lossy(&entry.szExeFile[..length]);
         // SCM can be stopped while a core from an earlier service process remains alive.
-        if CORE_NAMES.iter().any(|core| name.eq_ignore_ascii_case(core))
-            || (include_service && name.eq_ignore_ascii_case("clash-verge-service.exe"))
+        let ours = || {
+            if cfg!(feature = "test") {
+                return true;
+            }
+            match (image_path(entry.th32ProcessID), crate::core::paths::service_paths()) {
+                (Some(image), Ok(paths)) => under_dir(&image, &paths.core_dir()),
+                _ => true,
+            }
+        };
+        if (CORE_NAMES.iter().any(|core| name.eq_ignore_ascii_case(core)) && ours())
+            || (include_service && name.eq_ignore_ascii_case(&format!("{}.exe", crate::SERVICE_BINARY)))
         {
             bail!(
                 "process {name} (PID {}) is still running; refusing a second core",
@@ -99,6 +142,34 @@ pub(super) fn require_no_core_process(include_service: bool) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_cores_in_our_directory_count() {
+        use std::path::Path;
+        let dir = Path::new(r"C:\ProgramData\moonsage-service\cores");
+        assert!(super::under_dir(
+            Path::new(r"C:\ProgramData\moonsage-service\cores\verge-mihomo.exe"),
+            dir
+        ));
+        assert!(super::under_dir(
+            Path::new(r"c:\programdata\MOONSAGE-SERVICE\cores\verge-mihomo.exe"),
+            dir
+        ));
+        // Clash Verge 的内核同名、不在我们的目录
+        assert!(!super::under_dir(
+            Path::new(r"C:\ProgramData\clash-verge-service\cores\verge-mihomo.exe"),
+            dir
+        ));
+        assert!(!super::under_dir(
+            Path::new(r"C:\Program Files\Clash Verge\verge-mihomo.exe"),
+            dir
+        ));
+        // 前缀一样、不是同一个目录
+        assert!(!super::under_dir(
+            Path::new(r"C:\ProgramData\moonsage-service\cores2\verge-mihomo.exe"),
+            dir
+        ));
+    }
+
     #[test]
     fn registered_service_is_refused_without_changing_its_state() {
         let error = super::require_services_absent(&["RpcSs"]).unwrap_err();

@@ -19,8 +19,11 @@ import {
   DialogRef,
   Switch,
 } from '@/components/base'
+import { LockedNote } from '@/components/moonsage/locked'
+import { reminderText } from '@/components/moonsage/moonsage-view'
 import { useClash } from '@/hooks/use-clash'
-import { enhanceProfiles } from '@/services/cmds'
+import { useMoonsageConfig } from '@/hooks/use-moonsage-config'
+import { enhanceProfiles, moonsageReminders } from '@/services/cmds'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import getSystem from '@/utils/get-system'
@@ -30,6 +33,8 @@ import { DnsModeSwitch } from './dns-mode-switch'
 import { StackModeSwitch } from './stack-mode-switch'
 
 const OS = getSystem()
+// MoonSage（92 E6）：Linux 上我们的虚拟网卡叫 moontun（Clash Verge 的叫 Mihomo，两个一起开会抢路由）
+const DEFAULT_DEVICE = OS === 'linux' ? 'moontun' : 'Mihomo'
 
 const splitRouteExcludeAddress = (value: string) =>
   value
@@ -41,11 +46,13 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
   const { t } = useTranslation()
 
   const { clash, mutateClash, patchClash } = useClash()
+  // MoonSage：自动配置下锁住（Z8d 方案第一节 3）；手动配置下存之前提醒拿掉了哪些内网要用的（第一节 6）
+  const { locks } = useMoonsageConfig()
 
   const [open, setOpen] = useState(false)
   const [values, setValues] = useState({
     stack: 'mips',
-    device: OS === 'macos' ? 'utun1024' : 'Mihomo',
+    device: OS === 'macos' ? 'utun1024' : DEFAULT_DEVICE,
     autoRoute: true,
     routeExcludeAddress: '',
     autoRedirect: false,
@@ -76,7 +83,8 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
         OS === 'linux' ? (nextAutoRoute ? rawAutoRedirect : false) : false
       setValues({
         stack: clash?.tun.stack ?? 'mips',
-        device: clash?.tun.device ?? (OS === 'macos' ? 'utun1024' : 'Mihomo'),
+        device:
+          clash?.tun.device ?? (OS === 'macos' ? 'utun1024' : DEFAULT_DEVICE),
         autoRoute: nextAutoRoute,
         routeExcludeAddress: (clash?.tun['route-exclude-address'] ?? []).join(
           ',',
@@ -109,7 +117,7 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
           values.device === ''
             ? OS === 'macos'
               ? 'utun1024'
-              : 'Mihomo'
+              : DEFAULT_DEVICE
             : values.device,
         'auto-route': values.autoRoute,
         'route-exclude-address': routeExcludeAddress,
@@ -123,6 +131,10 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
         'dns-mode': values.dnsMode,
         'strict-route': values.strictRoute,
         mtu: values.mtu ?? 1500,
+      }
+      const reminders = await moonsageReminders(tun, null).catch(() => [])
+      if (reminders.length) {
+        showNotice.info(reminderText(reminders, t as never))
       }
       await patchClash({ tun })
       await mutateClash(
@@ -154,10 +166,11 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
           <Button
             variant="outlined"
             size="small"
+            disabled={locks.tun}
             onClick={async () => {
               const tun: IConfigData['tun'] = {
                 stack: 'mips',
-                device: OS === 'macos' ? 'utun1024' : 'Mihomo',
+                device: OS === 'macos' ? 'utun1024' : DEFAULT_DEVICE,
                 'auto-route': true,
                 ...(OS === 'linux'
                   ? {
@@ -173,7 +186,7 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
               }
               setValues({
                 stack: 'mips',
-                device: OS === 'macos' ? 'utun1024' : 'Mihomo',
+                device: OS === 'macos' ? 'utun1024' : DEFAULT_DEVICE,
                 autoRoute: true,
                 routeExcludeAddress: '',
                 autoRedirect: false,
@@ -203,8 +216,24 @@ export function TunViewer({ ref }: { ref?: Ref<DialogRef> }) {
       onClose={() => setOpen(false)}
       onCancel={() => setOpen(false)}
       onOk={onSave}
+      disableOk={locks.tun}
     >
-      <List>
+      {locks.tun && (
+        <LockedNote
+          text={t('moonsage.config.tunLocked')}
+          action={t('moonsage.config.toManual')}
+        />
+      )}
+      <Typography
+        variant="caption"
+        color="text.secondary"
+        sx={{ display: 'block', mt: 1 }}
+      >
+        {t('moonsage.config.tunFloor')}
+      </Typography>
+      <List
+        sx={locks.tun ? { pointerEvents: 'none', opacity: 0.6 } : undefined}
+      >
         <ListItem sx={{ padding: '5px 2px' }}>
           <ListItemText primary={t('settings.modals.tun.fields.stack')} />
           <StackModeSwitch

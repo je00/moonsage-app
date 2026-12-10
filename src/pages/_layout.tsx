@@ -14,9 +14,12 @@ import {
   WindowControls,
   WindowResizeHandles,
 } from '@/components/layout/window-controller'
+import { TrayKsConfirm } from '@/components/moonsage/killswitch/tray-ks-confirm'
+import { LeftoverDialog } from '@/components/moonsage/leftover-dialog'
 import { useI18n } from '@/hooks/use-i18n'
 import { useVerge } from '@/hooks/use-verge'
 import { useWindowDecorations } from '@/hooks/use-window'
+import { surfaceTheme } from '@/pages/_theme'
 import { useEventBus } from '@/services/bus'
 import { handleNoticeMessage } from '@/services/notice-handlers'
 import { useThemeMode } from '@/services/states'
@@ -93,7 +96,7 @@ const Layout = () => {
         style={{
           width: '100vw',
           height: '100vh',
-          background: mode === 'light' ? '#fff' : '#181a1b',
+          background: surfaceTheme[mode === 'light' ? 'light' : 'dark'].canvas,
           transition: 'background 0.2s',
           display: 'flex',
           alignItems: 'center',
@@ -110,6 +113,10 @@ const Layout = () => {
       <NoticeManager position={verge?.notice_position} />
       <ServiceMigrationDialog />
       <SysproxyPrivilegeDialog />
+      {/* MoonSage：上次退出没改回的代理、DNS（Z8i 方案） */}
+      <LeftoverDialog />
+      {/* MoonSage：托盘点断网保护、要先拦时在这里弹确认框（Z8k 方案） */}
+      <TrayKsConfirm />
       <div
         style={{
           animation: 'fadeIn 0.5s',

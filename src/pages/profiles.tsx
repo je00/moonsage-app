@@ -16,7 +16,15 @@ import {
   RefreshRounded,
   TextSnippetOutlined,
 } from '@mui/icons-material'
-import { Box, Button, Divider, Grid, IconButton, Stack } from '@mui/material'
+import {
+  Box,
+  Button,
+  Divider,
+  Grid,
+  IconButton,
+  Stack,
+  Typography,
+} from '@mui/material'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { readText } from '@tauri-apps/plugin-clipboard-manager'
 import { readTextFile } from '@tauri-apps/plugin-fs'
@@ -32,6 +40,12 @@ import {
   BaseStyledTextField,
   type DialogRef,
 } from '@/components/base'
+import { FloorCard } from '@/components/moonsage/floor-card'
+import { LockedNote } from '@/components/moonsage/locked'
+import {
+  cardLock,
+  subscriptionFailedNote,
+} from '@/components/moonsage/moonsage-view'
 import { ProfileItem } from '@/components/profile/profile-item'
 import { ProfileMore } from '@/components/profile/profile-more'
 import {
@@ -39,6 +53,7 @@ import {
   type ProfileViewerRef,
 } from '@/components/profile/profile-viewer'
 import { ConfigViewer } from '@/components/setting/mods/config-viewer'
+import { useMoonsageConfig } from '@/hooks/use-moonsage-config'
 import { fetchProfilesIntoCache, useProfiles } from '@/hooks/use-profiles'
 import {
   createProfile,
@@ -81,6 +96,8 @@ const debugProfileSwitch = (action: string, profile: string, extra?: any) => {
 
 const ProfilePage = () => {
   const { t } = useTranslation()
+  // MoonSage：自动配置下订阅锁在本机那份，新建、导入、Merge、Script 原位变灰（Z8d 方案第一节 2）
+  const { view: moonsage, locks } = useMoonsageConfig()
   const location = useLocation()
   const [url, setUrl] = useState('')
   const [disabled, setDisabled] = useState(false)
@@ -804,6 +821,23 @@ const ProfilePage = () => {
         </Box>
       }
     >
+      {moonsage?.has_facts && (
+        <Box sx={{ mx: '10px', pt: 1 }}>
+          <LockedNote
+            locked={locks.subscriptions}
+            text={t(
+              locks.subscriptions
+                ? 'moonsage.config.bannerAuto'
+                : 'moonsage.config.bannerManual',
+            )}
+            action={t(
+              locks.subscriptions
+                ? 'moonsage.config.toManual'
+                : 'moonsage.config.toAuto',
+            )}
+          />
+        </Box>
+      )}
       <Stack
         direction="row"
         spacing={1}
@@ -818,6 +852,7 @@ const ProfilePage = () => {
       >
         <BaseStyledTextField
           value={url}
+          disabled={locks.subscriptions}
           variant="outlined"
           onChange={(e) => setUrl(e.target.value)}
           onKeyDown={(event) => {
@@ -857,7 +892,7 @@ const ProfilePage = () => {
           }}
         />
         <Button
-          disabled={!url || disabled}
+          disabled={!url || disabled || locks.subscriptions}
           loading={loading}
           variant="contained"
           size="small"
@@ -870,6 +905,7 @@ const ProfilePage = () => {
           variant="contained"
           size="small"
           sx={{ borderRadius: '6px' }}
+          disabled={locks.subscriptions}
           onClick={() => viewerRef.current?.create()}
         >
           {t('shared.actions.new')}
@@ -912,6 +948,13 @@ const ProfilePage = () => {
                   visibleSwitchingProfile === item.uid
                 }
                 itemData={item}
+                moonsageLock={cardLock(moonsage, item.uid!)}
+                moonsageNote={subscriptionFailedNote(
+                  moonsage,
+                  item.uid!,
+                  item.updated ?? 0,
+                  t as never,
+                )}
                 timerUpdateRevision={timerRevisions.get(item.uid!) ?? 0}
                 completedUpdateRevision={
                   completedUpdateRevisions.get(item.uid!) ?? 0
@@ -944,7 +987,22 @@ const ProfilePage = () => {
           sx={{ width: `calc(100% - 32px)`, borderColor: dividercolor }}
         ></Divider>
         <Box sx={{ mt: 1.5, mb: '10px' }}>
-          <Grid container spacing={{ xs: 1, lg: 1 }}>
+          {locks.chain && (
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ display: 'block', mb: 0.5, px: 0.5 }}
+            >
+              {t('moonsage.config.notUsed')}
+            </Typography>
+          )}
+          <Grid
+            container
+            spacing={{ xs: 1, lg: 1 }}
+            sx={
+              locks.chain ? { opacity: 0.5, pointerEvents: 'none' } : undefined
+            }
+          >
             <Grid size={{ xs: 12, sm: 6, md: 6, lg: 6 }}>
               <ProfileMore
                 id="Merge"
@@ -967,6 +1025,9 @@ const ProfilePage = () => {
               />
             </Grid>
           </Grid>
+          <Box sx={{ mt: 1 }}>
+            <FloorCard />
+          </Box>
         </Box>
       </Box>
 

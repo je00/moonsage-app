@@ -6,9 +6,11 @@ import { useTranslation } from 'react-i18next'
 import { updateGeo, type LogLevel } from 'tauri-plugin-mihomo-api'
 
 import { BaseDialog, DialogRef, Switch, TooltipIcon } from '@/components/base'
+import { LockedChip } from '@/components/moonsage/locked'
 import { useClash } from '@/hooks/use-clash'
 import { useClashLog } from '@/hooks/use-clash-log'
 import { useDisplayedMixedPort } from '@/hooks/use-displayed-mixed-port'
+import { useMoonsageConfig } from '@/hooks/use-moonsage-config'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useVerge } from '@/hooks/use-verge'
 import { invoke_uwp_tool, setDnsOverride } from '@/services/cmds'
@@ -37,6 +39,8 @@ const SettingClash = ({ onError }: Props) => {
   const { t } = useTranslation()
 
   const { clash, version, mutateClash, patchClash } = useClash()
+  // MoonSage：自动配置下 DNS 覆写锁在关，用面板订阅里的（Z8d 方案第一节 3）
+  const dnsLocked = useMoonsageConfig().locks.dns
   const { verge, mutateVerge } = useVerge()
   const { current: currentProfile } = useProfiles()
   const dnsEnabled = currentProfile
@@ -182,8 +186,10 @@ const SettingClash = ({ onError }: Props) => {
 
       <SettingItem
         label={t('settings.sections.clash.form.fields.dnsOverwrite')}
+        secondary={dnsLocked ? t('moonsage.config.dnsLocked') : undefined}
         extra={
           <>
+            {dnsLocked && <LockedChip />}
             <TooltipIcon
               icon={SettingsRounded}
               onClick={() => dnsRef.current?.open()}
@@ -197,8 +203,13 @@ const SettingClash = ({ onError }: Props) => {
       >
         <Switch
           edge="end"
-          checked={dnsEnabled}
-          disabled={!currentProfile || dnsUpdating || dnsConfirmation !== null}
+          checked={dnsEnabled && !dnsLocked}
+          disabled={
+            dnsLocked ||
+            !currentProfile ||
+            dnsUpdating ||
+            dnsConfirmation !== null
+          }
           onChange={(_, checked) => handleDnsToggle(checked)}
         />
       </SettingItem>

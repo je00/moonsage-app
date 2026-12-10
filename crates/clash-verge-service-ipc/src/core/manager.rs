@@ -821,6 +821,26 @@ where
     })
 }
 
+/// MoonSage（92）：内核的 IPC 目录不在时建出来：上一级（users）照服务目录核、0755；这一级 root 所有、0700
+/// （同 prepare_owner_ipc_directory 建出来的样子）。在了什么都不做，下面照旧核属主、类型。
+/// 只建按这个 owner 算出来的那一条（mihomo_ipc_path 的上一级）；路径对不上什么都不做，下面照旧打不开、照旧报错。
+#[cfg(target_os = "linux")]
+fn create_missing_core_ipc_directory(directory: &std::path::Path, owner: &OwnerIdentity) -> Result<()> {
+    use std::os::unix::fs::DirBuilderExt as _;
+    let expected = crate::core::paths::mihomo_ipc_path(owner);
+    if std::path::Path::new(&expected).parent() != Some(directory) || std::fs::symlink_metadata(directory).is_ok() {
+        return Ok(());
+    }
+    let users = directory.parent().context("core IPC directory has no users root")?;
+    crate::core::unix_security::ensure_service_directory(users, 0o755)
+        .context("failed to secure IPC users directory")?;
+    match std::fs::DirBuilder::new().mode(0o700).create(directory) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+        Err(error) => Err(error).with_context(|| format!("failed to create core IPC directory {directory:?}")),
+    }
+}
+
 fn prepare_core_ipc_socket(core_ipc_path: &str, owner: &OwnerIdentity) -> Result<()> {
     #[cfg(unix)]
     {
@@ -831,6 +851,11 @@ fn prepare_core_ipc_socket(core_ipc_path: &str, owner: &OwnerIdentity) -> Result
         };
         let target = std::path::Path::new(core_ipc_path);
         let directory = target.parent().context("core IPC path has no parent directory")?;
+        // MoonSage（92，moonsage 仓库 linux-desktop-方案.md E8「开了以后的代价」）：开机照记下的状态恢复内核时界面还没连过来，
+        // /run 下这个目录重启后就没了（平常是界面连上来时 prepare_owner_ipc_directory 建的）：照那样建出来（root 所有、0700），
+        // 不然重启以后不登录就起不了内核（别的设备可能靠这台的内核上网）。只在 Linux 上做，macOS 照旧
+        #[cfg(target_os = "linux")]
+        create_missing_core_ipc_directory(directory, owner)?;
         let directory_c = std::ffi::CString::new(directory.as_os_str().as_bytes())
             .map_err(|_| anyhow::anyhow!("core IPC directory contains NUL"))?;
         let fd = unsafe {
@@ -1133,5 +1158,22 @@ mod windows_pipe_tests {
         assert!(sddl.contains(";;;BA)"));
         assert!(!sddl.contains(";;;WD)"));
         assert!(!sddl.contains(";;;AU)"));
+    }
+}
+
+/// MoonSage（92）：开机恢复时只建按 owner 算出来的那条 IPC 目录；别的路径（状态文件里不该有的）一概不建。
+#[cfg(all(test, target_os = "linux"))]
+mod moonsage_ipc_directory_tests {
+    use super::create_missing_core_ipc_directory;
+    use crate::OwnerIdentity;
+
+    #[test]
+    fn creates_nothing_for_a_path_that_is_not_the_owners() -> anyhow::Result<()> {
+        let root = std::env::temp_dir().join(format!("ms-ipc-{}", std::process::id()));
+        let elsewhere = root.join("users").join("501");
+        let owner = OwnerIdentity::Unix { uid: 501, gid: 1000 };
+        create_missing_core_ipc_directory(&elsewhere, &owner)?;
+        assert!(!root.exists(), "路径对不上时不该建任何目录");
+        Ok(())
     }
 }

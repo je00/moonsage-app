@@ -52,7 +52,7 @@ body:
   - type: input
     id: verge-version
     attributes:
-      label: 软件版本 / CVR Version
-      description: 请提供你使用的 CVR 具体版本 / Please provide the specific version of CVR you are using
+      label: 软件版本 / MoonSage Version
+      description: 请提供你使用的 MoonSage 具体版本 / Please provide the specific version of MoonSage you are using
     validations:
       required: true

@@ -112,6 +112,23 @@ fn installation_result(output: Output) -> Result<()> {
     )
 }
 
+/// MoonSage：拷进临时目录、要以 root 跑的安装程序、服务、内核，拷完去掉 macOS 的隔离标记。
+/// 浏览器下载的 App 里每个文件都带 com.apple.quarantine，std::fs::copy 在 macOS 上连扩展属性一起拷；
+/// 拷到临时目录的安装程序带着它，以 root 起的时候卡在 exec 等 Gatekeeper（没人点），装服务就一直不回
+/// （z8-mac 实测，Z8g 方案第二节 B2）。
+#[cfg(any(feature = "client", test))]
+fn copy_plain(from: &Path, to: &Path) -> Result<u64> {
+    let n = std::fs::copy(from, to)?;
+    #[cfg(all(target_os = "macos", any(feature = "client", feature = "test")))]
+    {
+        use std::os::unix::ffi::OsStrExt as _;
+        let path = std::ffi::CString::new(to.as_os_str().as_bytes())?;
+        // 本来就没有这个属性时回 -1（ENOATTR），不算错
+        unsafe { platform_lib::removexattr(path.as_ptr(), c"com.apple.quarantine".as_ptr(), 0) };
+    }
+    Ok(n)
+}
+
 #[cfg(any(feature = "client", test))]
 struct Staging(PathBuf);
 #[cfg(any(feature = "client", test))]
@@ -127,7 +144,11 @@ impl Staging {
             let nonce = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)?
                 .as_nanos();
-            let root = std::env::temp_dir().join(format!("clash-verge-install-{}-{nonce}-{index}", std::process::id()));
+            let root = std::env::temp_dir().join(format!(
+                "{}-install-{}-{nonce}-{index}",
+                crate::SERVICE_SLUG,
+                std::process::id()
+            ));
             let builder = std::fs::DirBuilder::new();
             #[cfg(unix)]
             let mut builder = builder;
@@ -165,11 +186,10 @@ impl PreparedCores {
         };
         for core in cores {
             anyhow::ensure!(
-                [
-                    format!("verge-mihomo{}", std::env::consts::EXE_SUFFIX),
-                    format!("verge-mihomo-alpha{}", std::env::consts::EXE_SUFFIX)
-                ]
-                .contains(&core.name),
+                // MoonSage（92）：名字照 CORE_STEMS（Linux 上是 moonsage-mihomo）
+                crate::CORE_STEMS
+                    .map(|stem| format!("{stem}{}", std::env::consts::EXE_SUFFIX))
+                    .contains(&core.name),
                 "unsupported core name {}",
                 core.name
             );
@@ -181,7 +201,7 @@ impl PreparedCores {
             );
             let target = staging.0.join(&core.name);
             anyhow::ensure!(!target.exists(), "duplicate core name {}", core.name);
-            std::fs::copy(&core.path, &target)?;
+            copy_plain(&core.path, &target)?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt as _;
@@ -221,7 +241,7 @@ pub fn prepare_install_if_requested() -> Result<bool> {
     let mut cores = Vec::new();
     let mut ensure = false;
     let mut core_only = false;
-    let mut prompt = "Install Clash Verge service and approved cores".to_owned();
+    let mut prompt = format!("Install {} and approved cores", crate::SERVICE_DISPLAY_NAME);
     #[cfg(unix)]
     let mut gid = unsafe { platform_lib::getgid() };
     while let Some(argument) = arguments.next() {
@@ -261,7 +281,7 @@ pub fn prepare_install_if_requested() -> Result<bool> {
         }
     }
     let installer = std::env::current_exe()?;
-    let service = installer.with_file_name(format!("clash-verge-service{}", std::env::consts::EXE_SUFFIX));
+    let service = installer.with_file_name(format!("{}{}", crate::SERVICE_BINARY, std::env::consts::EXE_SUFFIX));
     let PreparedCores {
         staging,
         requirements,
@@ -295,11 +315,11 @@ pub fn prepare_install_if_requested() -> Result<bool> {
     };
     // Both executables must be beside each other; a temporary copy also avoids macOS TCC paths.
     let staged_installer = staging.0.join(installer.file_name().context("installer has no name")?);
-    std::fs::copy(&installer, &staged_installer)?;
+    copy_plain(&installer, &staged_installer)?;
     if !core_only {
-        std::fs::copy(
+        copy_plain(
             &service,
-            staging.0.join(service.file_name().context("service has no name")?),
+            &staging.0.join(service.file_name().context("service has no name")?),
         )?;
     }
     #[cfg(unix)]
@@ -326,6 +346,21 @@ fn shell_quote(value: &std::ffi::OsStr) -> String {
     format!("'{}'", value.to_string_lossy().replace('\'', "'\\''"))
 }
 
+/// MoonSage（Z8g 独立审查中 1）：root 下跑安装程序的那一句。先 env -i（只留定死的 PATH 和 GID），再起干净的 shell
+/// cd / 后 exec；调用方的环境变量（含 BASH_FUNC_*）一个都带不进去。
+#[cfg(any(all(feature = "client", target_os = "macos"), test))]
+fn elevated_shell(installer: &Path, arguments: &[OsString], gid: u32) -> String {
+    let mut shell = format!(
+        "/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin CLASH_VERGE_SERVICE_GID={gid} /bin/sh -c 'cd / && exec \"$0\" \"$@\"' {}",
+        shell_quote(installer.as_os_str())
+    );
+    for argument in arguments {
+        shell.push(' ');
+        shell.push_str(&shell_quote(argument));
+    }
+    shell
+}
+
 #[cfg(all(unix, feature = "client"))]
 fn elevate(installer: &Path, arguments: &[OsString], gid: u32, prompt: &str) -> Result<()> {
     let status = if unsafe { platform_lib::geteuid() } == 0 {
@@ -336,31 +371,24 @@ fn elevate(installer: &Path, arguments: &[OsString], gid: u32, prompt: &str) -> 
     } else {
         #[cfg(target_os = "macos")]
         {
-            let mut shell = format!(
-                "cd /; CLASH_VERGE_SERVICE_GID={gid} {}",
-                shell_quote(installer.as_os_str())
-            );
-            for argument in arguments {
-                shell.push(' ');
-                shell.push_str(&shell_quote(argument));
-            }
+            // MoonSage（Z8g 独立审查中 1）：两层都不带调用方的环境变量。macOS 的 /bin/sh 是 bash 3.2，会从环境变量导入
+            // BASH_FUNC_cd%% 这类函数、先于内建命令；PATH 也会被带进 root 下的安装程序（它按 PATH 找 launchctl）。
+            // 起 osascript 时清掉环境；root 那边先 env -i 再起干净的 shell，cd 在干净的 shell 里做。
+            let shell = elevated_shell(installer, arguments, gid);
             let script = "on run argv\ndo shell script (item 1 of argv) with administrator privileges with prompt (item 2 of argv)\nend run";
-            Command::new("osascript")
+            Command::new("/usr/bin/osascript")
+                .env_clear()
+                .env("PATH", "/usr/bin:/bin:/usr/sbin:/sbin")
+                .env("LANG", "en_US.UTF-8")
                 .args(["-e", script, &shell, prompt])
                 .status()?
         }
         #[cfg(not(target_os = "macos"))]
         {
+            // MoonSage（92，moonsage 仓库 linux-desktop-方案.md E3）：只走 pkexec，不退到 sudo（App 没终端；密码错也是 127）。
+            // MoonSage 的 Linux App 装服务归 desktop-setup，不走这里；留着给别的调用方，失败照实报
             let _ = prompt;
-            match Command::new("pkexec").arg(installer).args(arguments).status() {
-                Ok(status) if status.code() == Some(127) => {
-                    Command::new("sudo").arg(installer).args(arguments).status()?
-                }
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                    Command::new("sudo").arg(installer).args(arguments).status()?
-                }
-                result => result?,
-            }
+            Command::new("pkexec").arg(installer).args(arguments).status()?
         }
     };
     anyhow::ensure!(status.success(), "elevated installer failed with {status}");
@@ -450,6 +478,69 @@ fn windows_quote(value: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // MoonSage（Z8g 独立审查中 1）：root 那一句在塞了 BASH_FUNC_cd%%、PATH 的环境里跑，安装程序照样在 / 下起、
+    // 只看得到定死的 PATH 和 GID，参数原样（带空格、引号）
+    #[cfg(unix)]
+    #[test]
+    fn elevated_shell_runs_clean() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("moonsage-elevated-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let installer = root.join("fake installer");
+        std::fs::write(
+            &installer,
+            "#!/bin/sh\npwd\n/usr/bin/env\nfor a in \"$@\"; do echo \"arg=$a\"; done\n",
+        )?;
+        {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(&installer, std::fs::Permissions::from_mode(0o755))?;
+        }
+        let shell = elevated_shell(&installer, &["--install-core".into(), "a b'c".into()], 20);
+        let out = std::process::Command::new("/bin/sh")
+            .args(["-c", &shell])
+            .current_dir(&root)
+            .env("BASH_FUNC_cd%%", "() { echo hijacked; }")
+            .env("PATH", "/tmp/evil")
+            .output()?;
+        let text = String::from_utf8_lossy(&out.stdout);
+        assert!(out.status.success(), "{text}");
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines[0], "/", "{text}");
+        assert!(
+            !text.contains("hijacked") && !text.contains("BASH_FUNC") && !text.contains("/tmp/evil"),
+            "{text}"
+        );
+        assert!(text.contains("PATH=/usr/bin:/bin:/usr/sbin:/sbin\n") && text.contains("CLASH_VERGE_SERVICE_GID=20\n"));
+        assert!(text.contains("arg=--install-core\narg=a b'c\n"), "{text}");
+        std::fs::remove_dir_all(&root)?;
+        Ok(())
+    }
+
+    // MoonSage（Z8g 方案第二节 B2）：拷进临时目录的带隔离标记的文件，拷完没有隔离标记、内容一样
+    #[cfg(all(target_os = "macos", any(feature = "client", feature = "test")))]
+    #[test]
+    fn staged_copies_drop_the_download_quarantine() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("moonsage-copy-plain-{}", std::process::id()));
+        std::fs::create_dir_all(&root)?;
+        let (from, to) = (root.join("installer"), root.join("staged"));
+        std::fs::write(&from, b"installer bytes")?;
+        let quarantined = std::process::Command::new("/usr/bin/xattr")
+            .args(["-w", "com.apple.quarantine", "0083;6919a5c0;Safari;"])
+            .arg(&from)
+            .status()?;
+        anyhow::ensure!(quarantined.success());
+        copy_plain(&from, &to)?;
+        let left = std::process::Command::new("/usr/bin/xattr")
+            .args(["-p", "com.apple.quarantine"])
+            .arg(&to)
+            .output()?;
+        assert!(!left.status.success(), "staged copy still quarantined");
+        assert_eq!(std::fs::read(&to)?, b"installer bytes");
+        // 本来就没有隔离标记的也照拷
+        copy_plain(&to, &root.join("again"))?;
+        std::fs::remove_dir_all(&root)?;
+        Ok(())
+    }
 
     #[test]
     fn installation_refusal_survives_subprocess_output_and_error_context() -> Result<()> {

@@ -1,6 +1,6 @@
 # CONTRIBUTING — i18n
 
-Thanks for helping localize Clash Verge Rev. This guide reflects the current architecture, where the React frontend and the Tauri backend keep their translation bundles separate. Follow the steps below to keep both sides in sync without stepping on each other.
+Thanks for helping localize MoonSage Desktop (a fork of Clash Verge Rev). This guide reflects the current architecture, where the React frontend and the Tauri backend keep their translation bundles separate. Follow the steps below to keep both sides in sync without stepping on each other.
 
 ## Quick workflow
 
@@ -43,9 +43,16 @@ Because backend translations now live in their own directory, you no longer need
 Native UI strings (tray menu, notifications, dialogs) use `rust-i18n` with YAML bundles stored in `crates/clash-verge-i18n/locales/<lang>.yml`. These files are completely independent from the frontend JSON modules.
 
 - Keep `en.yml` semantically aligned with the Simplified Chinese baseline (`zh.yml`). Other locales may temporarily copy English if no translation is available yet.
-- When a backend feature introduces new strings, update every YAML file to keep the key set consistent. Missing keys fall back to the default language (`zh`), so catching gaps early avoids mixed-language output.
+- When a backend feature introduces new strings, update every YAML file to keep the key set consistent. Missing keys fall back to English (`en`), so catching gaps early avoids mixed-language output.
 - The same `pnpm i18n:check` / `pnpm i18n:format` tooling now validates backend YAML keys against Rust usage, so run it after backend i18n edits.
 - Rust code resolves the active language through the `clash-verge-i18n` crate (`crates/clash-verge-i18n/src/lib.rs`). No additional build step is required after editing YAML files; `tauri dev` and `tauri build` pick them up automatically.
+
+## MoonSage strings
+
+Text added by MoonSage lives apart from the upstream bundles so monthly upstream merges stay clean:
+
+- Frontend: `src/locales/<lang>/moonsage.json`. `zh` and `en` are maintained by hand; other languages carry English copies (`pnpm i18n:format` fills new keys from `en`) until someone translates them.
+- Backend: `crates/clash-verge-i18n/locales/moonsage/<lang>.yml`, keys starting with `moonsage.`. Only `zh.yml` and `en.yml` exist so far; other languages fall back to English. To translate, add `<lang>.yml` with the same keys.
 
 ## Adding a new language
 

@@ -60,7 +60,8 @@ it.each([
     expect(html).toContain('Close the related app or stop the leftover process')
     expect(html).toContain(detail)
     if (operation === 'sidecar') {
-      expect(html).toContain('service-core-permissions')
+      // MoonSage：不再链上游 FAQ，只留原因那句
+      expect(html).toContain('safe to run with elevated privileges')
       expect(html).toContain('PID 123')
     }
   },

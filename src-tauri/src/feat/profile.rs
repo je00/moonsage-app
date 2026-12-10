@@ -12,6 +12,9 @@ use smartstring::alias::String;
 
 /// Toggle proxy profile
 pub async fn toggle_proxy_profile(profile_index: String) {
+    if !crate::moonsage::autocfg::check_and_notice(crate::moonsage::autocfg::Action::SwitchProfile(&profile_index)) {
+        return; // MoonSage：自动配置下托盘不能换订阅
+    }
     if let Err(err) = cmd::patch_profiles_config_by_profile_index(profile_index.clone()).await {
         logging!(
             error,
@@ -200,9 +203,21 @@ async fn perform_profile_update(
 }
 
 #[tracing::instrument(skip_all, level = "info", fields(uid = %uid, manual = is_mannual_trigger))]
-pub async fn update_profile(uid: &String, option: Option<&PrfOption>, is_mannual_trigger: bool) -> Result<()> {
-    let url_opt = should_update_profile(uid, is_mannual_trigger).await?;
+pub async fn update_profile(
+    uid: &String,
+    option: Option<&PrfOption>,
+    is_mannual_trigger: bool,
+    verified_url: Option<&str>,
+) -> Result<()> {
+    // A queued timer or any ordinary update cannot fetch the managed subscription.
+    if crate::moonsage::refresh::is_managed(uid) != verified_url.is_some() {
+        return Ok(());
+    }
+    let url_opt = should_update_profile(uid, is_mannual_trigger)
+        .await?
+        .map(|(url, opt)| (verified_url.map_or(url, Into::into), opt));
 
+    let before = crate::moonsage::autocfg::profile_digest(uid).await; // MoonSage
     let profile_persisted = match url_opt {
         Some((url, opt)) => {
             perform_profile_update(uid, &url, opt.as_ref(), option, is_mannual_trigger).await?;
@@ -212,7 +227,12 @@ pub async fn update_profile(uid: &String, option: Option<&PrfOption>, is_mannual
     };
     let profiles = Config::profiles().await;
     let is_current = profiles.latest_arc().current.as_ref() == Some(uid);
-    let should_refresh = is_current || (!profile_persisted && is_mannual_trigger);
+    // MoonSage：自动更新下来的内容没变就不重载内核（Z8d 方案 决定 2）
+    let unchanged = profile_persisted
+        && !is_mannual_trigger
+        && before.is_some()
+        && before == crate::moonsage::autocfg::profile_digest(uid).await;
+    let should_refresh = (is_current && !unchanged) || (!profile_persisted && is_mannual_trigger);
 
     if should_refresh {
         logging!(debug, Type::Config, "[订阅更新] 更新内核配置");

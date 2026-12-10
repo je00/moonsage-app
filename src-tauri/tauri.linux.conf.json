@@ -1,35 +1,33 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "identifier": "io.github.clash-verge-rev.clash-verge-rev",
+  "identifier": "io.github.je00.moonsage",
+  "mainBinaryName": "moonsage-app",
   "bundle": {
-    "targets": ["deb", "rpm"],
+    "targets": ["deb"],
     "linux": {
       "deb": {
-        "depends": ["openssl", "libayatana-appindicator3-1"],
-        "desktopTemplate": "./packages/linux/clash-verge.desktop",
-        "provides": ["clash-verge"],
-        "conflicts": ["clash-verge"],
-        "replaces": ["clash-verge"],
-        "postInstallScript": "./packages/linux/post-install.sh",
-        "preRemoveScript": "./packages/linux/pre-remove.sh"
-      },
-      "rpm": {
-        "depends": ["openssl", "libayatana-appindicator-gtk3"],
-        "recommends": ["policycoreutils", "policycoreutils-python-utils"],
-        "desktopTemplate": "./packages/linux/clash-verge.desktop",
-        "provides": ["clash-verge"],
-        "conflicts": ["clash-verge"],
-        "obsoletes": ["clash-verge"],
-        "postInstallScript": "./packages/linux/post-install-rpm.sh",
-        "preRemoveScript": "./packages/linux/pre-remove.sh"
+        "depends": [
+          "openssl",
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0",
+          "libayatana-appindicator3-1",
+          "pkexec",
+          "nftables"
+        ],
+        "desktopTemplate": "./packages/linux/moonsage.desktop",
+        "postInstallScript": "./packages/linux/moonsage-postinst.sh",
+        "preRemoveScript": "./packages/linux/moonsage-prerm.sh",
+        "postRemoveScript": "./packages/linux/moonsage-postrm.sh",
+        "files": {
+          "/usr/share/polkit-1/actions/io.github.je00.moonsage.policy": "./packages/linux/io.github.je00.moonsage.policy"
+        }
       }
     },
     "externalBin": [
-      "./sidecar/clash-verge-service",
-      "./sidecar/clash-verge-service-install",
-      "./sidecar/clash-verge-service-uninstall",
-      "./sidecar/verge-mihomo",
-      "./sidecar/verge-mihomo-alpha"
+      "./sidecar/moonsage-service",
+      "./sidecar/moonsage-service-install",
+      "./sidecar/moonsage-service-uninstall",
+      "./sidecar/moonsage-mihomo"
     ]
   }
 }

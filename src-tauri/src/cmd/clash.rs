@@ -30,6 +30,9 @@ pub async fn get_clash_info() -> CmdResult<ClashInfo> {
 #[tauri::command]
 #[specta::specta]
 pub async fn patch_clash_config(payload: crate::ipc::YamlMapping) -> CmdResult {
+    if payload.0.contains_key("tun") {
+        super::moonsage_locked(crate::moonsage::autocfg::Action::PatchTun)?; // MoonSage
+    }
     feat::patch_clash(&payload.0)
         .await
         .map_err(|error| proxy_aware_coded_error(&error, "CLASH_CONFIG_UPDATE_FAILED"))
@@ -99,10 +102,20 @@ pub async fn restart_core() -> CmdResult {
     result
 }
 
+/// MoonSage：内核钉在 App 带的那个版本（scripts/moonsage-prebuild.mjs），跟着 App 升，不从 GitHub 拉最新的
+/// （Z8g 方案第一节 5）。设置里那个「升级」按钮也去掉了。
+const CORE_SELF_UPGRADE: bool = false;
+
 /// Replaces the managed core binary atomically instead of letting mihomo overwrite itself.
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_clash_core(force: bool) -> CmdResult<feat::CoreUpgradeReport> {
+    if !CORE_SELF_UPGRADE {
+        return Err(anyhow::anyhow!(
+            crate::moonsage::tray_text::Text::plain("moonsage.err.coreUpgrade").render()
+        ))
+        .with_error_code("CORE_UPGRADE_FAILED");
+    }
     let report = feat::upgrade_core(force).await.with_error_code("CORE_UPGRADE_FAILED")?;
     if report.upgraded {
         handle::Handle::refresh_clash();
@@ -152,6 +165,9 @@ pub async fn set_dns_override(
     enabled: bool,
     confirmation: Option<std::string::String>,
 ) -> CmdResult<feat::DnsOverrideOutcome> {
+    if enabled {
+        super::moonsage_locked(crate::moonsage::autocfg::Action::EnableDnsOverride)?; // MoonSage
+    }
     let profile_uid: String = profile_uid.into();
     let confirmation = confirmation.map(String::from);
     feat::set_dns_override(profile_uid, enabled, confirmation)
@@ -162,6 +178,9 @@ pub async fn set_dns_override(
 #[tauri::command]
 #[specta::specta]
 pub async fn apply_dns_config(apply: bool) -> CmdResult {
+    if apply {
+        super::moonsage_locked(crate::moonsage::autocfg::Action::EnableDnsOverride)?; // MoonSage
+    }
     if apply {
         let dns_path = dirs::app_home_dir().stringify_err()?.join(constants::files::DNS_CONFIG);
 

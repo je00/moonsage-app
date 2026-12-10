@@ -81,6 +81,9 @@ fn decode_subscription_url(raw_url: &str) -> std::string::String {
 }
 
 async fn import_subscription(url: &str, name: Option<&String>) {
+    if !crate::moonsage::autocfg::check_and_notice(crate::moonsage::autocfg::Action::ImportProfile) {
+        return; // MoonSage：自动配置下深链不能导入
+    }
     let had_current_profile = {
         let profiles = Config::profiles().await;
         profiles.latest_arc().current.is_some()

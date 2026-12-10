@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "Kill switch membutuhkan proksi"
+      proxyRemoved: "Kill switch aktif. Nonaktifkan untuk akses langsung."
+  autocfg:
+    subscriptionWithdrawn: "Server menghapus proksi perangkat ini. “{name}” tidak lagi diperbarui dan dapat dihapus."
+    err:
+      profileNotVerified: "Segarkan dan verifikasi profil perangkat sebelum memperbarui langganan ini."

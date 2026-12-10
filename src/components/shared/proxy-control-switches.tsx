@@ -11,8 +11,10 @@ import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { type DialogRef, Switch, TooltipIcon } from '@/components/base'
+import { LockedChip } from '@/components/moonsage/locked'
 import { SysproxyViewer } from '@/components/setting/mods/sysproxy-viewer'
 import { TunViewer } from '@/components/setting/mods/tun-viewer'
+import { useMoonsageConfig } from '@/hooks/use-moonsage-config'
 import { useServiceUninstaller } from '@/hooks/use-service-uninstaller'
 import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useSystemState } from '@/hooks/use-system-state'
@@ -42,8 +44,9 @@ interface SwitchRowProps {
 /**
  * 抽取的子组件：统一的开关 UI
  * active = 真实状态OS/配置 乐观更新
+ * MoonSage：导出给断网保护那一行用（Z8h 方案），样子和这两行一样
  */
-const SwitchRow = ({
+export const SwitchRow = ({
   label,
   active,
   disabled,
@@ -178,6 +181,8 @@ const ProxyControlSwitches = ({
   const isSystemProxyMode =
     label === t('settings.sections.system.toggles.systemProxy') || !label
   const isTunMode = label === t('settings.sections.system.toggles.tunMode')
+  // MoonSage：自动配置下虚拟网卡开关锁住（Z8d 方案第一节 3）
+  const tunLocked = useMoonsageConfig().locks.tun
 
   return (
     <Box sx={{ width: '100%', pr: noRightPadding ? 1 : 2 }}>
@@ -201,9 +206,11 @@ const ProxyControlSwitches = ({
           onInfoClick={() => tunRef.current?.open()}
           onToggle={handleTunToggle}
           onError={onError}
+          disabled={tunLocked}
           highlight={(enable_tun_mode && isTunModeAvailable) || false}
           extraIcons={
             <>
+              {tunLocked && <LockedChip />}
               {!isTunModeAvailable && (
                 <TooltipIcon
                   title={t(

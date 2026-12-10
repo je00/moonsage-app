@@ -129,6 +129,11 @@ pub struct IVerge {
     pub auto_close_connection: Option<bool>,
 
     pub auto_check_update: Option<bool>,
+
+    /// MoonSage（oss-ci-release-signing）：更新镜像的 https 基地址，取清单时排在 tauri.conf.json 的地址前面；空串是不用
+    #[specta(type = Option<std::string::String>)]
+    pub update_mirror: Option<String>,
+
     #[specta(type = Option<std::string::String>)]
     pub default_latency_test: Option<String>,
 
@@ -265,7 +270,15 @@ pub struct IVergeTheme {
 }
 
 impl IVerge {
-    pub const VALID_CLASH_CORES: &'static [&'static str] = &["verge-mihomo", "verge-mihomo-alpha"];
+    /// MoonSage（92，moonsage 仓库 linux-desktop-方案.md E6）：内核名。Linux 上叫 moonsage-mihomo（和 Clash Verge 的 deb 并存，
+    /// /usr/bin/verge-mihomo 是它的）；macOS、Windows 照旧 verge-mihomo。
+    #[cfg(target_os = "linux")]
+    pub const DEFAULT_CLASH_CORE: &'static str = "moonsage-mihomo";
+    /// MoonSage：内核名（macOS、Windows）。
+    #[cfg(not(target_os = "linux"))]
+    pub const DEFAULT_CLASH_CORE: &'static str = "verge-mihomo";
+    /// MoonSage：只带钉住的正式版 mihomo，不带 alpha（Z8g 方案第一节 5）；存着 alpha 的旧设置落回正式版
+    pub const VALID_CLASH_CORES: &'static [&'static str] = &[Self::DEFAULT_CLASH_CORE];
 
     pub async fn validate_and_fix_config() -> Result<()> {
         let config_path = dirs::verge_path()?;
@@ -282,10 +295,11 @@ impl IVerge {
                 logging!(
                     warn,
                     Type::Config,
-                    "启动时发现无效的clash_core配置: '{}', 将自动修正为 'verge-mihomo'",
-                    core
+                    "启动时发现无效的clash_core配置: '{}', 将自动修正为 '{}'",
+                    core,
+                    Self::DEFAULT_CLASH_CORE
                 );
-                config.clash_core = Some("verge-mihomo".into());
+                config.clash_core = Some(Self::DEFAULT_CLASH_CORE.into());
                 needs_fix = true;
             }
         } else {
@@ -294,7 +308,7 @@ impl IVerge {
                 Type::Config,
                 "启动时发现未配置clash_core, 将设置为默认值 'verge-mihomo'"
             );
-            config.clash_core = Some("verge-mihomo".into());
+            config.clash_core = Some(Self::DEFAULT_CLASH_CORE.into());
             needs_fix = true;
         }
 
@@ -327,7 +341,9 @@ impl IVerge {
     }
 
     pub fn get_valid_clash_core(&self) -> String {
-        self.clash_core.clone().unwrap_or_else(|| "verge-mihomo".into())
+        self.clash_core
+            .clone()
+            .unwrap_or_else(|| Self::DEFAULT_CLASH_CORE.into())
     }
 
     pub async fn new() -> Self {
@@ -357,7 +373,7 @@ impl IVerge {
         Self {
             app_log_max_size: Some(128),
             app_log_max_count: Some(8),
-            clash_core: Some("verge-mihomo".into()),
+            clash_core: Some(Self::DEFAULT_CLASH_CORE.into()),
             language: Some(clash_verge_i18n::system_language().into()),
             theme_mode: Some("system".into()),
             #[cfg(not(target_os = "windows"))]
@@ -386,24 +402,25 @@ impl IVerge {
             pac_file_content: Some(DEFAULT_PAC.into()),
             proxy_host: Some("127.0.0.1".into()),
             #[cfg(not(target_os = "windows"))]
-            verge_redir_port: Some(7895),
+            verge_redir_port: Some(network::ports::DEFAULT_REDIR),
             #[cfg(not(target_os = "windows"))]
             verge_redir_enabled: Some(false),
             #[cfg(target_os = "linux")]
-            verge_tproxy_port: Some(7896),
+            verge_tproxy_port: Some(network::ports::DEFAULT_TPROXY),
             #[cfg(target_os = "linux")]
             verge_tproxy_enabled: Some(false),
+            // MoonSage（92 E6）：端口都取 constants.rs（Linux 上那组和 Clash Verge 错开）
             verge_mixed_port: Some(network::ports::DEFAULT_MIXED),
-            verge_socks_port: Some(7898),
+            verge_socks_port: Some(network::ports::DEFAULT_SOCKS),
             verge_socks_enabled: Some(false),
-            verge_port: Some(7899),
+            verge_port: Some(network::ports::DEFAULT_HTTP),
             verge_http_enabled: Some(false),
             enable_proxy_guard: Some(false),
             enable_bypass_check: Some(true),
             use_default_bypass: Some(true),
             proxy_guard_duration: Some(30),
             auto_close_connection: Some(true),
-            auto_check_update: Some(true),
+            auto_check_update: Some(false),
             enable_builtin_enhanced: Some(true),
             auto_log_clean: Some(2), // 1: 1天, 2: 7天, 3: 30天, 4: 90天
             enable_auto_backup_schedule: Some(false),
@@ -500,6 +517,7 @@ impl IVerge {
 
         patch!(auto_close_connection);
         patch!(auto_check_update);
+        patch!(update_mirror);
         patch!(default_latency_test);
         patch!(default_latency_timeout);
         patch!(enable_auto_delay_detection);

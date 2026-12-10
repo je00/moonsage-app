@@ -27,12 +27,14 @@ use clash_verge_service_ipc::{
     StageRuntimeOutcome, StartClashRequest, WriterConfig,
 };
 use parking_lot::Mutex;
+// macOS 卸服务、查服务都不起外部命令了（Z8g），只剩 Linux、Windows 用
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+use std::process::Command as StdCommand;
 use std::{
     collections::HashMap,
     env::current_exe,
     future::Future,
     path::{Path, PathBuf},
-    process::Command as StdCommand,
     sync::atomic::{AtomicBool, AtomicU64, Ordering},
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -258,10 +260,8 @@ fn macos_service_install_markers() -> Vec<String> {
             "/Library/PrivilegedHelperTools/{}.bundle",
             clash_verge_service_ipc::MACOS_SERVICE_ID
         ),
-        #[cfg(not(feature = "verge-dev"))]
-        "/Library/LaunchDaemons/io.github.clashverge.helper.plist".to_owned(),
-        #[cfg(not(feature = "verge-dev"))]
-        "/Library/PrivilegedHelperTools/io.github.clashverge.helper".to_owned(),
+        // MoonSage（Z8g 独立审查低 2）：上游还把 Clash Verge 老版的 helper（io.github.clashverge.helper）当成装过的证据；
+        // 那是 Clash Verge 的，机器上有它时我们的服务没装也会显示成「版本不对」。只认我们自己的身份。
     ]
 }
 
@@ -582,6 +582,18 @@ fn shell_single_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', r"'\''"))
 }
 
+/// MoonSage：装、卸特权服务的两个程序的名字（moonsage-service-install、-uninstall，照派生的 crate；Z8g 第一节 3）。
+/// Linux 上装卸归 desktop-setup、deb（92），App 不直接起它们。
+#[cfg(not(target_os = "linux"))]
+fn service_tool(what: &str) -> String {
+    format!(
+        "{}-{what}{}",
+        clash_verge_service_ipc::SERVICE_BINARY,
+        std::env::consts::EXE_SUFFIX
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
 fn packaged_service_tool_path(file_name: &str, packaged_path: impl FnOnce() -> Result<PathBuf>) -> Result<PathBuf> {
     #[cfg(feature = "verge-dev")]
     {
@@ -610,9 +622,8 @@ fn uninstall_service() -> Result<()> {
     use runas::Command as RunasCommand;
     use std::os::windows::process::CommandExt as _;
 
-    let uninstall_path = packaged_service_tool_path("clash-verge-service-uninstall.exe", || {
-        Ok(dirs::service_path()?.with_file_name("clash-verge-service-uninstall.exe"))
-    })?;
+    let name = service_tool("uninstall");
+    let uninstall_path = packaged_service_tool_path(&name, || Ok(dirs::service_path()?.with_file_name(&name)))?;
 
     if !uninstall_path.exists() {
         bail!(format!("uninstaller not found: {uninstall_path:?}"));
@@ -635,72 +646,69 @@ fn uninstall_service() -> Result<()> {
     Ok(())
 }
 
+/// MoonSage（92，moonsage 仓库 docs/client/linux-desktop-方案.md E3）：Linux 上特权服务跟着 deb 卸（prerm 先关断网保护再卸），
+/// App 里不卸，也不退到 sudo。
 #[cfg(target_os = "linux")]
 fn uninstall_service() -> Result<()> {
-    logging!(info, Type::Service, "uninstall service");
-
-    let uninstall_path = packaged_service_tool_path("clash-verge-service-uninstall", || {
-        Ok(tauri::utils::platform::current_exe()?.with_file_name("clash-verge-service-uninstall"))
-    })?;
-
-    if !uninstall_path.exists() {
-        bail!(format!("uninstaller not found: {uninstall_path:?}"));
-    }
-
-    let elevator = crate::utils::help::linux_elevator();
-    let status = if linux_running_as_root() {
-        StdCommand::new(&uninstall_path).status()?
-    } else {
-        let result = StdCommand::new(&elevator)
-            .arg("--disable-internal-agent")
-            .arg(&uninstall_path)
-            .status()?;
-
-        // 如果 pkexec 执行失败，回退到 sudo
-        if !result.success() && elevator.contains("pkexec") {
-            logging!(
-                warn,
-                Type::Service,
-                "pkexec failed with code {}, falling back to sudo",
-                result.code().unwrap_or(-1)
-            );
-            StdCommand::new("sudo").arg(&uninstall_path).status()?
-        } else {
-            result
-        }
-    };
     logging!(
         info,
         Type::Service,
-        "uninstall status code:{}",
-        status.code().unwrap_or(-1)
+        "uninstall service: refused on Linux (the deb's prerm owns it)"
     );
-
-    if !status.success() {
-        bail!(
-            "failed to uninstall service with status {}",
-            status.code().unwrap_or(-1)
-        );
-    }
-
-    Ok(())
+    bail!(
+        "{}",
+        crate::moonsage::tray_text::Text::plain("moonsage.privileged.linux.uninstall").render()
+    )
 }
 
+/// MoonSage（92 E3）：Linux 上装、重装、修特权服务都走向导那一次的 desktop-setup（deb 里那份 moonsage 经 pkexec 跑，装好的
+/// 一样时跳过、不停内核）。还没装 moonsaged 的新设备要先登记（要前门），叫用户去向导。
+/// force（审查中 1）：重装、修复一律跑；只有装在 --check 和特权服务都说不差时不弹框（上游「装服务并重起内核」紧接着向导、
+/// 设置块那一次又来装，8caa2aeb）。
 #[cfg(target_os = "linux")]
-fn linux_running_as_root() -> bool {
-    use crate::core::handle;
-    use tauri_plugin_clash_verge_sysinfo::is_current_app_handle_admin;
-    let app_handle = handle::Handle::app_handle();
-    is_current_app_handle_admin(app_handle)
+fn linux_desktop_setup(force: bool) -> Result<()> {
+    use crate::moonsage::linux_desktop::{SetupRun, desktop_setup_with};
+    use crate::moonsage::privileged::{Action, run};
+    let result = desktop_setup_with(
+        force,
+        Path::new(crate::moonsage::linux_privileged_args::INSTALLED_DAEMON).exists(),
+        || {
+            crate::moonsage::bundle::linux_state(true)
+                .ok()
+                .and_then(|(check, fresh)| crate::moonsage::linux_desktop::setup_needed(&check, &fresh))
+        },
+        || {
+            run(Action::DesktopSetup {
+                front: None,
+                name: None,
+                panel: None,
+                offline: false,
+            })
+        },
+    );
+    match result {
+        Ok(SetupRun::Skipped) => {
+            logging!(
+                info,
+                Type::Service,
+                "desktop-setup: --check and the privileged service both match the bundle, skipping authentication"
+            );
+            Ok(())
+        }
+        Ok(SetupRun::Ran(out)) => {
+            logging!(info, Type::Service, "desktop-setup: {}", out.trim());
+            Ok(())
+        }
+        Err(e) => bail!("{}", e.render()),
+    }
 }
 
 #[cfg(target_os = "macos")]
 fn uninstall_service() -> Result<()> {
     logging!(info, Type::Service, "uninstall service");
 
-    let uninstall_path = packaged_service_tool_path("clash-verge-service-uninstall", || {
-        Ok(dirs::service_path()?.with_file_name("clash-verge-service-uninstall"))
-    })?;
+    let name = service_tool("uninstall");
+    let uninstall_path = packaged_service_tool_path(&name, || Ok(dirs::service_path()?.with_file_name(&name)))?;
 
     if !uninstall_path.exists() {
         bail!(format!("uninstaller not found: {uninstall_path:?}"));
@@ -713,13 +721,20 @@ fn uninstall_service() -> Result<()> {
 
     let prompt = clash_verge_i18n::t!("service.adminUninstallPrompt");
     let uninstall_quoted = shell_single_quote(&uninstall_shell);
-    let shell = format!("cd /; {uninstall_quoted}");
+    // MoonSage（Z8g 独立审查中 1）：root 那边先清环境变量再起干净的 shell，不认 BASH_FUNC_* 顶掉 cd
+    let shell = format!(
+        "{} /bin/sh -c 'cd / && exec \"$0\"' {uninstall_quoted}",
+        crate::moonsage::privileged::CLEAN_ENV
+    );
     let shell = escape_osascript_double_quoted_string(&shell);
     let command = format!(r#"do shell script "{shell}" with administrator privileges with prompt "{prompt}""#);
 
     // logging!(debug, Type::Service, "uninstall command: {}", command);
 
-    let status = StdCommand::new("osascript").args(vec!["-e", &command]).status()?;
+    // MoonSage（Z8g 独立审查中 1）：不带 App 继承来的环境变量起 osascript
+    let status = crate::moonsage::privileged::clean_command("/usr/bin/osascript")
+        .args(vec!["-e", &command])
+        .status()?;
 
     if !status.success() {
         bail!(
@@ -731,6 +746,12 @@ fn uninstall_service() -> Result<()> {
     Ok(())
 }
 
+#[cfg(target_os = "linux")]
+fn install_service() -> Result<()> {
+    linux_desktop_setup(false)
+}
+
+#[cfg(not(target_os = "linux"))]
 fn install_service() -> Result<()> {
     let executable = current_exe()?;
     let cores = crate::config::IVerge::VALID_CLASH_CORES
@@ -746,8 +767,9 @@ fn install_service() -> Result<()> {
     invoke_service_install(&cores, false)
 }
 
+#[cfg(not(target_os = "linux"))]
 fn invoke_service_install(cores: &[clash_verge_service_ipc::management::CoreSource], core_only: bool) -> Result<()> {
-    let name = format!("clash-verge-service-install{}", std::env::consts::EXE_SUFFIX);
+    let name = service_tool("install");
     let installer = packaged_service_tool_path(&name, || {
         #[cfg(target_os = "linux")]
         let executable = tauri::utils::platform::current_exe()?;
@@ -771,13 +793,20 @@ fn invoke_service_install(cores: &[clash_verge_service_ipc::management::CoreSour
 fn reinstall_service() -> Result<()> {
     logging!(info, Type::Service, "reinstall service");
     // The installer replaces an existing registration and its cores in one elevation.
+    #[cfg(target_os = "linux")]
+    return linux_desktop_setup(true); // MoonSage（92 审查中 1）：重装不被 --check 短路
+    #[cfg(not(target_os = "linux"))]
     install_service()
 }
 
 /// 强制重装服务（UI修复按钮）
 fn force_reinstall_service() -> Result<()> {
     logging!(info, Type::Service, "用户请求强制重装服务");
-    install_service().map_err(|err| {
+    #[cfg(target_os = "linux")]
+    let result = linux_desktop_setup(true); // MoonSage（92 审查中 1）：修复不被 --check 短路
+    #[cfg(not(target_os = "linux"))]
+    let result = install_service();
+    result.map_err(|err| {
         logging!(error, Type::Service, "强制重装服务失败: {}", err);
         err
     })
@@ -790,6 +819,21 @@ fn force_reinstall_service() -> Result<()> {
 /// asks for it. The digest pins the exact bytes being attested: it rides the elevated process's
 /// command line, which no other local account can alter, so a file swapped on disk after this
 /// hash was computed is refused by the installer instead of published.
+#[cfg(target_os = "linux")]
+pub fn stage_approved_core(core_path: &Path) -> Result<()> {
+    // MoonSage（92 E3）：Linux 上内核跟着 deb 换（desktop-setup 第 5 步装进服务的 cores），App 不单独换内核、不退到 sudo
+    bail!(
+        "{}",
+        crate::moonsage::tray_text::Text::with(
+            "moonsage.privileged.linux.coreFollowsDeb",
+            "path",
+            core_path.display().to_string()
+        )
+        .render()
+    )
+}
+
+#[cfg(not(target_os = "linux"))]
 pub fn stage_approved_core(core_path: &Path) -> Result<()> {
     tokio::task::block_in_place(|| {
         invoke_service_install(
@@ -1558,6 +1602,11 @@ pub(super) async fn stop_core_by_service() -> Result<()> {
     let response = match clash_verge_service_ipc::stop_clash(&credentials, &session).await {
         Ok(response) => response,
         Err(error) => {
+            #[cfg(windows)]
+            if clash_verge_service_ipc::is_ipc_pipe_missing() {
+                recover_after_owner_loss_while_locked(OwnerRecoveryReason::TransportFailure).await;
+                return Err(error).context("无法连接到Clash Verge Service");
+            }
             start_owner_monitor();
             return Err(error).context("无法连接到Clash Verge Service");
         }
@@ -1652,9 +1701,7 @@ const fn owner_recovery_policy(reason: OwnerRecoveryReason, is_macos: bool) -> O
 
 fn mark_service_unavailable_after_owner_loss<E: RunStateEnv>(store: &RunStateStore<E>, reason: OwnerRecoveryReason) {
     if matches!(reason, OwnerRecoveryReason::TransportFailure) {
-        store.observe(ServiceHealth::Unavailable(
-            "service control IPC unavailable after sustained transport failure".to_owned(),
-        ));
+        store.observe(ServiceHealth::Unavailable("service control IPC unavailable".to_owned()));
     }
 }
 
@@ -1685,6 +1732,12 @@ fn start_owner_monitor() {
                     Type::Service,
                     "owner monitor stopped; core no longer in service mode (generation {generation})"
                 );
+                break;
+            }
+
+            #[cfg(windows)]
+            if clash_verge_service_ipc::is_ipc_pipe_missing() {
+                recover_after_owner_loss(generation, OwnerRecoveryReason::TransportFailure, None).await;
                 break;
             }
 
@@ -1929,7 +1982,8 @@ impl ServiceManager {
         clash_verge_service_ipc::IpcConfig {
             default_timeout: Duration::from_millis(1000),
             retry_delay: Duration::from_millis(500),
-            max_retries: 20,
+            // The pipe can disappear between the existence check and the request.
+            max_retries: if cfg!(windows) { 3 } else { 20 },
         }
     }
 

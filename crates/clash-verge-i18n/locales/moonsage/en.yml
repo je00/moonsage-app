@@ -1,0 +1,203 @@
+# MoonSage 新加，2026-11（Z8j）。App 后端（Rust）的 MoonSage 文案，英文；说明见同目录的 zh.yml。
+moonsage:
+  listSep: ", "
+  leftover:
+    notify:
+      title: MoonSage
+      both: The system proxy and DNS were not restored when MoonSage last quit, so the internet may not work. Open MoonSage and click "Fix".
+      proxy: The system proxy was not restored when MoonSage last quit, so the internet may not work. Open MoonSage and click "Fix".
+      dns: DNS was not restored when MoonSage last quit, so the internet may not work. Open MoonSage and click "Fix".
+    win:
+      restored: "MoonSage did not quit normally last time and the system proxy still pointed at it (the internet would be down): it has been restored"
+      notRestored: "MoonSage did not quit normally last time and the system proxy still points at it and could not be restored: in Windows Settings → Network & internet → Proxy, turn off \"Use a proxy server\""
+  # Z8k: the tray "Intranet" group, the kill switch items and the kill switch line in the tray tooltip. {x} is a placeholder
+  tray:
+    intranet:
+      error: "Intranet: {message}"
+      notYet: "Intranet: not connected to moonsaged yet"
+      linkDown: "Intranet: disconnected by hand"
+      tunConflict: "Another mihomo virtual adapter ({names}, likely Clash Verge) is also on; the two fight over routes"
+      enroll: "Intranet: not enrolled yet"
+      down: "Intranet: down"
+      ifaceBusy: "Intranet: down ({why})"
+      switching: "Intranet: switching line"
+      tcp: "Intranet: connected · TCP fallback"
+      udp: "Intranet: connected · UDP"
+      udpEntry: "Intranet: connected · UDP {entry}"
+    line:
+      title: Intranet line
+      auto: Automatic
+      udp: UDP only
+      tcp: TCP only
+    ks:
+      noProxy: "Kill switch requires a proxy"
+      proxyRemoved: "Kill switch is on. Turn it off for direct access."
+      name: Kill switch
+      unreachable: Kill switch (moonsaged unreachable, state unknown)
+      enroll: Kill switch (available after enrolling)
+      outdated: Kill switch (moonsaged is too old for this, upgrade first)
+      pause: Go direct for 5 minutes
+      resumeAt: Going direct, back on at {time} · click to resume now
+      resumeNoTime: Going direct · click to resume now
+      resumeIn: Going direct for {left} more (back on at {time}) · click to resume now
+      resumeInNoTime: Going direct for {left} more · click to resume now
+      notify:
+        title: Kill switch
+        on: "Turning it on reported an error; the tray check mark shows whether it is on: {error}"
+        off: "Turning it off reported an error; the tray check mark shows whether it is off: {error}"
+        pause: "Going direct reported an error; the tray item shows whether it is going direct: {error}"
+        resume: "Resuming reported an error; the tray check mark shows whether it is on: {error}"
+        notRun: "The command did not run: {error}"
+    tun:
+      conflict: "Another mihomo virtual adapter ({names}, e.g. Clash Verge) is on and the two fight over routes: turn off its virtual adapter in Clash Verge and quit it, then turn on the MoonSage one"
+    tip:
+      blocked: "Kill switch: the core is not running, internet is blocked (intranet still works)"
+      notLoaded: "Kill switch: on, but the rules are not loaded"
+      stuck: "Kill switch: rules not removed, internet may still be blocked"
+      paused: "Kill switch: going direct, back on at {time}"
+      pausedNoTime: "Kill switch: going direct"
+      countdown: "Direct for {left} more"
+  # Errors and hints the backend sends to the UI (2026-12; previously hardcoded Chinese in Rust). {x} is a placeholder
+  err:
+    raw: "{message}"
+    ctl:
+      notRunning: moonsaged is not installed or not running
+      noPermissionWin: Use an account in the Administrators group to see the intranet status
+      noPermissionLinux: "Cannot see the intranet status. Finish MoonSage setup or use an account in the administrator group for the socket ({group})."
+      noPermission: The current user is not in the admin group and cannot see the intranet status
+      noReply: moonsaged did not reply
+      badReply: moonsaged and the App versions do not match
+      outdated: "The MoonSage service is too old ({error}): upgrade it in Settings → MoonSage"
+      notService: "The other end of the control channel is not the MoonSage service ({why}); not connecting"
+      win:
+        pipeOwner: the pipe is not owned by SYSTEM or Administrators
+        pipeOwnerUnreadable: "cannot read the pipe owner ({code})"
+        pipePid: cannot get the process ID on the other end of the pipe
+        scm: cannot connect to the Service Control Manager
+        noService: "{service} is not in the Service Control Manager, or cannot be read"
+        status: cannot query the service status
+        config: cannot query the service configuration
+        notRunning: "service {service} is not running"
+        pidMismatch: "the other end of the pipe is process {pipePid}, but service {service} is process {servicePid}"
+        account: "service {service} runs as {account}, not LocalSystem"
+    device:
+      badAddress: The device address is wrong, or it is not in the device list just fetched
+    doctor:
+      unreadable: "Cannot make sense of the diagnosis output: {line}"
+    bundle:
+      missing: This App does not include the MoonSage service (development build)
+    coreUpgrade: The MoonSage core is upgraded together with the App, not on its own here
+    random: "Cannot get random bytes: {error}"
+    settingsNoDir: The settings file has no folder
+  autocfg:
+    subscriptionWithdrawn: "The server removed this device’s proxy. “{name}” will stop updating and can be deleted."
+    locked: "Locked under auto config. To change it, switch to manual config in Settings → MoonSage first"
+    err:
+      profileNotVerified: "Refresh and verify the device profile before updating this subscription."
+      switchBack: "Switching back to this device's subscription: {error}"
+      writeTun: Writing the virtual adapter settings
+      enableTun: Turning on the virtual adapter
+      download: Downloading this device's subscription
+      noUid: The new subscription item has no uid
+  bundle:
+    cliUntrusted: "The command line client must be installed in its protected directory. Reinstall it from the app."
+    cliUpgrade: "The command line client needs an upgrade. Install the version bundled with the app."
+    windowsInstaller: "On Windows the MoonSage service is installed and upgraded with the installer: run the MoonSage installer again"
+    translocated: "macOS moved MoonSage to a temporary location to run it (it still has the download quarantine flag), so the service cannot be installed: quit MoonSage, run xattr -dr com.apple.quarantine /Applications/MoonSage.app in Terminal, then open it again"
+    notInApplications: "MoonSage must be in Applications (/Applications/MoonSage.app) to install the service: quit MoonSage, drag it into Applications, then open it again"
+    checkFailed: "Cannot run {program} desktop-setup --check: {error}"
+  devices:
+    openFailed:
+      rdp: "No app on this computer can open Remote Desktop: install Microsoft's Windows App, then click again"
+      vnc: "Cannot open Screen Sharing: the built-in Screen Sharing app is not available"
+      browser: Cannot open the browser
+  enroll:
+    badLink: The subscription link must be a single line starting with https:// (the one on the node card in the panel)
+    tempDir: "Cannot create a temporary folder: {error}"
+    tempFile: "Cannot write a temporary file: {error}"
+  exitFallback:
+    prompt: MoonSage wants to restore the system proxy and DNS
+    busy: Already fixing; finish the authentication dialog first
+    noServices: Cannot read the network services; try again later
+    authStart: "Cannot start authentication: {error}"
+    authFailed: "Authentication did not complete: {error}"
+  guard:
+    missingNet: "The exclusions are missing the intranet range {net}"
+    missingVps: "The exclusions are missing the VPS address {address}"
+    device: "The adapter name {name} is used by the intranet"
+    useHosts: "use-hosts is off: intranet names rely on it to resolve"
+    fakeIpFilter: "fake-ip-filter is missing {names}"
+  linuxDesktop:
+    check:
+      unsupported: "The moonsage bundled with the App does not know desktop-setup (the package is broken or too old): reinstall the MoonSage deb (sudo apt install ./MoonSage_<version>_amd64.deb)"
+      exit: "Cannot check the current state (desktop-setup --check exit code {code})"
+      exitDetail: "Cannot check the current state (desktop-setup --check exit code {code}): {detail}"
+      signal: desktop-setup --check was interrupted by a signal
+      signalDetail: "desktop-setup --check was interrupted by a signal: {detail}"
+      missingKey: "The desktop-setup --check output has no {key}"
+      mismatch: The desktop-setup --check exit code does not match the steps it lists
+    stale:
+      service: "The system service program differs from the one in the MoonSage package (a new deb was installed): click \"Finish setup\" to replace it"
+      core: "The core {core} in the system service differs from the one in the MoonSage package: click \"Finish setup\" to replace it"
+      version: "The system service version does not match the App: click \"Finish setup\" to reinstall"
+    setup:
+      notInstalled: "The MoonSage service is not installed on this computer yet: enroll in the MoonSage setup wizard first; one password installs the service and the core"
+      cancelled: "Cancelled in the authentication dialog: the system service was not installed"
+  privileged:
+    check:
+      name: "The device name may only use letters, digits, dots, underscores and hyphens, must start with a letter or digit, and be at most 64 characters"
+      front: "Domain or public IPv4 address, with an optional port, such as 203.0.113.5:8444."
+      panel: "Optional. Enter the panel’s HTTP(S) address to generate a QR code that opens the approval page."
+      unixPath: "The file path may only contain letters, digits, spaces and _ . / + -: move the file to Downloads and choose it again"
+      winPath: "The file must be on a local disk (a path like C:\\…), not a network share, and the path must not contain quotes or * ? < > |: move the file to Downloads and choose it again"
+      ksDomain: "Enter the exception address as a domain (e.g. www.example.com) or an IPv4 address: lowercase letters, digits, dots and hyphens; no https://, no port"
+      mainConf: "Choose the *-main.conf downloaded from the panel (a *-backup1.conf must be next to it)"
+      digest: "The moonsaged digest bundled with the App is wrong, so this package cannot be installed (download MoonSage again)"
+      port: "The port must be 1–65535"
+    osascript: "Cannot start osascript: {error}"
+    startFailed: "Cannot start {program}: {error}"
+    signal: Interrupted by a signal before finishing
+    exitCode: "Failed (exit code {code})"
+    desktopSetupLinuxOnly: desktop-setup is only available on Linux
+    linux:
+      import: "The Linux App does not take subscription links (new devices enroll). To import an old config downloaded from the panel, run sudo moonsage import in a terminal"
+      installBundle: "On Linux the MoonSage service is installed and upgraded through \"Finish setup\" (desktop-setup), not this way"
+      notAuthorized: "Authentication failed: wrong password, or there is no authentication agent (polkit) in this session. You can run this in a terminal: sudo {command}"
+      noPackage: "{program} is missing: the MoonSage deb is not installed correctly, reinstall it"
+      notInstalled: "{program} is missing: the MoonSage service is not installed yet, go through setup in the App first"
+      noPkexec: "{program} is missing: install pkexec (sudo apt install pkexec) and try again"
+      uninstall: "On Linux the MoonSage system service is installed and removed with the deb: to remove it, run sudo apt remove moonsage in a terminal (the kill switch is turned off first if it is on); to only stop the virtual adapter, turn it off in Settings"
+      coreFollowsDeb: "On Linux the proxy core is upgraded with the MoonSage deb: after installing the new deb, click \"Finish setup\" on the \"MoonSage service\" row in Settings → MoonSage ({path} was not replaced)"
+    win:
+      noReplyDone: "Done, but the output cannot be read: most likely a different administrator account was used to elevate (the reply is readable only by that account), or the data folder %ProgramData%\\MoonSage is not trusted and no reply was written (doctor reports this); to see the output, run it again in an administrator terminal"
+      exitNoReply: "Failed (exit code {code}). The reason cannot be read: most likely a different administrator account was used to elevate (the reply is readable only by that account); run it again in an administrator terminal to see why"
+      uacNotStarted: UAC did not start moonsage.exe
+      noExitCode: Cannot read the exit code of moonsage.exe
+      notInstalled: "{program} is missing: the MoonSage service is not installed correctly, run the MoonSage installer again"
+  migrate:
+    running: "Clash Verge is still open and the two fight over ports and the virtual adapter: quit Clash Verge first (if it starts at login, turn that off in its settings). Once it quits, MoonSage starts its core on its own"
+    runningImport: "Clash Verge is still open: quit it before importing (importing reloads the MoonSage core, which cannot reload while it is open, so the settings would not be written)"
+    noHome: Cannot find the home folder
+    read:
+      notFound: "Clash Verge subscriptions and settings were not found (it was never installed, or its data folder is missing)"
+      unreadable: "Cannot parse {path}: {error}"
+      failed: "Cannot read {path}: {error}"
+    skip:
+      imported: "Skipped \"{what}\": imported last time"
+      self: "Skipped \"{what}\": it is this device's subscription, managed by auto config"
+      noFile: "Skipped \"{what}\": its subscription file is missing"
+      chainNoFile: "Skipped the {kind} of \"{what}\": the file is missing"
+    plan:
+      profile: "Subscription \"{name}\""
+      profileWith: "Subscription \"{name}\" (with its {kinds})"
+      globals: "Global Merge and Script (written only if they still have the default content here)"
+      settings: "{count} settings: appearance, hotkeys, latency test, system proxy, ports, proxy mode and so on"
+    result:
+      profileFailed: "Subscription \"{name}\" was not imported (could not be written to the subscription list)"
+      saveFailed: "The subscription list was not saved: {error}"
+      globalsFailed: Global Merge and Script were not written
+      unknownSetting: "Setting {key} is not recognized and was not imported"
+      clashFailed: "Proxy mode and ports were not written: {error}"
+      vergeFailed: "Settings were not written: {error}"
+      autostartOff: "Turned off Clash Verge's start at login (can be restored in Settings)"
+      autostartFailed: "Could not turn off Clash Verge's start at login: {error}"

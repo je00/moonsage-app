@@ -116,6 +116,20 @@ pub fn validate_unix_identity(declared: &OwnerIdentity, peer: Option<(u32, u32)>
     Ok(())
 }
 
+/// MoonSage（92 审查低 9，moonsage 仓库 docs/client/linux-desktop-方案.md E2）：Linux 上上游只核对端 uid 和数据目录属主，
+/// 别的本地用户也能 StartClash、把桌面用户的 root 内核换成自己配置的。改成：对端是 root 照认；不然主组要等于服务跑的组
+/// （desktop-setup 装服务时把单元的 Group= 设成桌面用户的主组）。服务以 root 组跑（单元没写 Group=）时只认 root。
+/// macOS、Windows 照上游，不走这里。
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // 只有 Linux 调；纯函数，别的平台也测
+pub(crate) fn linux_peer_allowed(peer_uid: u32, peer_gid: u32, service_gid: u32) -> Result<(), ServiceError> {
+    if peer_uid == 0 || (service_gid != 0 && peer_gid == service_gid) {
+        return Ok(());
+    }
+    Err(ServiceError::unauthorized(format!(
+        "uid {peer_uid} (group {peer_gid}) is not the desktop user this service was installed for (group {service_gid})"
+    )))
+}
+
 pub fn authenticate_owner(
     context: &RequestContext,
     credentials: &OwnerCredentials,
@@ -135,6 +149,11 @@ pub fn authenticate_owner(
             .uid
             .zip(context.client_info.peer_credentials.gid);
         validate_unix_identity(&credentials.identity, peer)?;
+        // MoonSage（92 审查低 9，只 Linux）：只认 root 和装服务时那个组（单元 Group=，就是服务自己跑的组）
+        #[cfg(target_os = "linux")]
+        if let Some((peer_uid, peer_gid)) = peer {
+            linux_peer_allowed(peer_uid, peer_gid, unsafe { platform_lib::getgid() })?;
+        }
 
         let app_data_root = std::fs::canonicalize(&credentials.app_data_dir)
             .map_err(|_| ServiceError::unauthorized("application data root is unavailable"))?;
@@ -522,6 +541,7 @@ mod windows_auth {
 #[cfg(all(test, unix))]
 mod tests {
     use super::authenticate_owner;
+    use super::linux_peer_allowed;
     use super::validate_unix_identity;
     use crate::{OwnerCredentials, OwnerIdentity, ServiceErrorCode};
     use http::{HeaderMap, Method};
@@ -571,6 +591,24 @@ mod tests {
         assert_eq!(owner.app_data_root, std::fs::canonicalize(&app_root)?);
         std::fs::remove_dir_all(app_root)?;
         Ok(())
+    }
+
+    // MoonSage（92 审查低 9）：Linux 上只认 root 和装服务时那个组。服务以 1000 组跑（desktop-setup 给的 Group=）
+    #[test]
+    fn linux_peer_only_root_and_the_installed_group() {
+        // 装服务那个用户（主组 1000）照通；root 照通（不管什么组）
+        assert!(linux_peer_allowed(1000, 1000, 1000).is_ok());
+        assert!(linux_peer_allowed(0, 0, 1000).is_ok());
+        assert!(linux_peer_allowed(0, 1001, 1000).is_ok());
+        // 别的 uid、别的组（例如另开的一个普通账户）拒
+        let error = linux_peer_allowed(1001, 1001, 1000).expect_err("another user must be refused");
+        assert!(matches!(error.code, ServiceErrorCode::UnauthorizedOwner));
+        // 别的 uid 但主组是那个组：照认（组里的人本来就是装的人许的）；同一个 uid 换了别的主组（newgrp）拒
+        assert!(linux_peer_allowed(1002, 1000, 1000).is_ok());
+        assert!(linux_peer_allowed(1000, 27, 1000).is_err());
+        // 服务以 root 组跑（单元没写 Group=）：只认 root，不把 gid 0 当成谁都能进
+        assert!(linux_peer_allowed(1000, 0, 0).is_err());
+        assert!(linux_peer_allowed(0, 0, 0).is_ok());
     }
 }
 

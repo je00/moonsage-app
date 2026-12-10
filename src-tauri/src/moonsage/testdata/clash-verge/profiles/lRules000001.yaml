@@ -1,0 +1,2 @@
+prepend:
+  - DOMAIN,rules.example,DIRECT

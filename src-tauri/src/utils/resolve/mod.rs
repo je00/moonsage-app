@@ -54,15 +54,27 @@ pub(crate) fn resolve_setup_async() {
 #[tracing::instrument(skip_all, level = "info")]
 async fn resolve_setup() {
     logging!(info, Type::ClashVergeRev, "Version: {}", env!("CARGO_PKG_VERSION"));
+    // MoonSage（Z8i）：还没起内核，先记下上次改的 DNS 改回了没有（启动收尾的 clear_startup_leftovers 用）
+    #[cfg(target_os = "macos")]
+    crate::moonsage::exit_fallback::note_startup_state().await;
+    #[cfg(windows)]
+    crate::moonsage::leftover_win::note_startup_state().await;
+    // MoonSage（Z9c 第二轮审查低 1）：上一次中途没了留下的订阅链接临时文件，起来先扫掉
+    crate::moonsage::enroll::sweep_link_dirs(&std::env::temp_dir(), std::process::id());
 
     // Migrate before windows or timers can change the loaded config.
     logging_error!(Type::Setup, init::migrate_short_update_intervals().await);
+    // MoonSage：先问一次 moonsaged 再做第一次合成（建窗口前的配置初始化就会合成一次），第一次就有内网保底
+    crate::moonsage::autocfg::prime().await;
 
     #[cfg(target_os = "macos")]
     resolve_dock_show().await;
     init_startup_script().await;
     init_service_manager().await;
     let config_initialized = init_verge_config_before_window().await;
+    // MoonSage（92b 复看低 N3）：Linux 上外部控制开着、密钥是空或默认值：起内核以前换成随机的
+    #[cfg(target_os = "linux")]
+    crate::moonsage::controller_secret::ensure_on_startup().await;
     init_window().await;
     feat::reconcile_startup_tun_availability().await;
     init_resources().await;
@@ -92,6 +104,12 @@ async fn resolve_setup() {
         init_silent_updater(),
     );
 
+    crate::moonsage::autocfg::after_startup(); // MoonSage：内核起来后对一次账
+    // MoonSage（Z8i）：内核没起来、上次退出没改回的代理或 DNS 再改一次
+    #[cfg(target_os = "macos")]
+    crate::moonsage::exit_fallback::clear_startup_leftovers().await;
+    #[cfg(windows)]
+    crate::moonsage::leftover_win::clear_startup_leftovers().await;
     Handle::refresh_clash();
     refresh_tray_menu().await;
     resolve_done();
@@ -201,6 +219,7 @@ async fn init_work_config() {
 
 async fn init_tray() {
     logging_error!(Type::Setup, Tray::global().init().await);
+    crate::moonsage::poller::start(); // MoonSage：托盘建好后开始问 moonsaged
 }
 
 async fn init_verge_config() {

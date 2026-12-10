@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import iconDark from '@/assets/image/icon_dark.svg?react'
 import iconLight from '@/assets/image/icon_light.svg?react'
 import LogoSvg from '@/assets/image/logo.svg?react'
+import { withIntranetAfterHome } from '@/components/intranet/intranet-view'
 import { useVerge } from '@/hooks/use-verge'
 import { useNavMenuOrder } from '@/pages/_layout/hooks'
 import { navItems } from '@/pages/_navigation'
@@ -57,7 +58,7 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
   } = useNavMenuOrder({
     enabled: menuUnlocked,
     items: navItems,
-    storedOrder: verge?.menu_order,
+    storedOrder: withIntranetAfterHome(verge?.menu_order), // MoonSage：存过的顺序里补上「内网」
     onOptimisticUpdate: handleMenuOrderOptimisticUpdate,
     onPersist: handleMenuOrderPersist,
   })

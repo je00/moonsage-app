@@ -9,6 +9,8 @@ members = [
   "crates/clash-verge-i18n",
   "crates/clash-verge-limiter",
 ]
+# MoonSage：派生进来的特权服务（Z8g 方案第一节 1）不当成员，用它自己的 Cargo.lock 和 profile（panic = "abort"）编
+exclude = ["crates/clash-verge-service-ipc"]
 resolver = "2"
 
 [profile.release]

@@ -1,0 +1,681 @@
+{
+  "nav": {
+    "intranet": "內 網"
+  },
+  "time": {
+    "secondsAgo": "{{n}} 秒前",
+    "minutesAgo": "{{n}} 分鐘前",
+    "hoursAgo": "{{n}} 小時前",
+    "daysAgo": "{{n}} 天前"
+  },
+  "intranet": {
+    "title": "內網",
+    "notYet": "還沒連上 moonsaged",
+    "connectedUdp": "已連接 · UDP",
+    "connectedUdpEntry": "已連接 · UDP {{entry}}",
+    "connectedTcp": "已連接 · TCP 備用線路",
+    "paren": "（{{reason}}）",
+    "switching": "UDP 不通，正在換線路 · {{secs}} 秒",
+    "down": "內網斷開 · {{ago}}",
+    "reason": {
+      "pinnedTcp": "只用 TCP",
+      "retryIn": "UDP 被丟，{{n}} 分鐘後再試",
+      "locked": "UDP 一直不穩，先走 TCP 到 {{time}}"
+    },
+    "address": "內網位址 {{address}}",
+    "handshake": "握手 {{ago}}",
+    "noHandshake": "還沒握手",
+    "switches": "24 小時內切換 {{n}} 次",
+    "connect": "連接內網",
+    "pinLabel": "線路",
+    "pinHint": "改線路、連接或斷開要輸入這台電腦的管理員密碼",
+    "pin": {
+      "auto": "自动",
+      "udp": "只用 UDP",
+      "tcp": "只用 TCP"
+    },
+    "lines": {
+      "title": "線路",
+      "udp": "UDP {{entry}}",
+      "udpPlain": "UDP",
+      "tcp": "TCP 備用線路",
+      "inUse": "在用",
+      "standby": "待命",
+      "standbyTcp": "待命 · 不佔隧道",
+      "unavailable": "沒裝 wstunnel，用不了",
+      "down": "不通",
+      "off": "斷開"
+    },
+    "logs": {
+      "title": "最近",
+      "empty": "還沒有日誌"
+    },
+    "doctor": {
+      "title": "診斷",
+      "run": "診斷",
+      "running": "正在診斷…",
+      "copy": "複製報告",
+      "copied": "已複製",
+      "allOk": "{{n}} 項全過",
+      "summary": "{{bad}} 處 ✗、{{warn}} 處 !",
+      "hint": "診斷要輸入這台電腦的管理員密碼",
+      "hintWin": "The diagnosis needs a click on \"Yes\" in the Windows elevation prompt (UAC)"
+    },
+    "home": {
+      "in": "在家：{{network}} 的名字走家裡內網",
+      "away": "在外：全部走 AWG",
+      "other": "在家直連：{{why}}"
+    },
+    "open": "打開",
+    "hint": {
+      "not_running": "第一次用要先裝 moonsaged（以後由首次執行精靈裝）。",
+      "no_permission": "把這個使用者加進 admin 組，或換管理員帳戶登入。",
+      "bad_reply": "升級 moonsaged 或 App，讓兩邊版本一致。",
+      "no_reply": "moonsaged 卡住了，可以在終端機裡重啟它：sudo launchctl kickstart -k system/io.github.je00.moonsaged",
+      "daemon": "",
+      "no_permissionWin": "This account is not an administrator: log in as one, or add it to the Administrators group.",
+      "no_replyWin": "moonsaged is stuck: run Restart-Service MoonSage in an administrator terminal, or restart the computer.",
+      "not_service": "Another program is holding the control pipe: restart the computer; if it persists, rerun the MoonSage installer.",
+      "no_permissionLinux": "Finish setup under Settings → MoonSage → MoonSage service. If access still fails, have an administrator add your account to the group shown above, then sign out and back in. If neither sudo nor wheel exists, create wheel and restart the MoonSage service.",
+      "no_replyLinux": "moonsaged is stuck: run sudo systemctl restart moonsage in a terminal, or restart the computer."
+    },
+    "linkDown": "內網已手動斷開 · {{ago}}",
+    "ifaceBusy": "斷開：網卡沒起來",
+    "ifaceBusyDetail": "{{why}}：先在 AmneziaWG 裡斷開它",
+    "pausedDetail": "不探測、不切換、不上報",
+    "pinHintWin": "Changing the line or connecting needs a click on \"Yes\" in the Windows elevation prompt (UAC)",
+    "profilePending": "裝置設定檔有更新，請到管理面板重新下載並匯入。"
+  },
+  "about": {
+    "title": "授權和原始碼",
+    "basedOn": "MoonSage 從 Clash Verge Rev 衍生並修改，和它一樣按 GPL-3.0 發布。原始碼隨安裝包一起發布；改過哪些上游檔案見原始碼裡的 MOONSAGE-CHANGES.md。"
+  },
+  "config": {
+    "title": "MoonSage",
+    "auto": "自動設定",
+    "autoDesc": "訂閱、覆寫、虛擬網卡、DNS 跟著面板走，鎖定不能改。關掉就是手動設定，和原版一樣自己改。",
+    "noFacts": "還沒從 moonsaged 取到檔案：取到以後自動設定才起作用，這之前都能改",
+    "node": "本機節點",
+    "profile": "客戶端檔案",
+    "profileAt": "{{time}} 取到",
+    "profileNever": "還沒取到",
+    "doctor": "診斷",
+    "doctorOpen": "到「內網」頁執行",
+    "home": {
+      "title": "在家直連",
+      "unknown": "moonsaged 沒報",
+      "ask": "這是家裡的網路嗎？",
+      "yes": "是",
+      "no": "否",
+      "hint": "回答要輸入這台電腦的管理員密碼",
+      "state": {
+        "home": "在家：{{network}} 的名稱走家裡內網",
+        "away": "在外：走 AWG",
+        "ask": "等你確認",
+        "pending": "已報給面板、等确認",
+        "off": "關了",
+        "none": "面板沒登記家裡網路"
+      },
+      "label": {
+        "on": "開",
+        "onNetwork": "開 · {{network}}",
+        "off": "關",
+        "none": "面板沒登記"
+      },
+      "hintWin": "Answering needs a click on \"Yes\" in the Windows elevation prompt (UAC)"
+    },
+    "confirm": {
+      "toManual": {
+        "title": "改成手動設定？",
+        "body": "訂閱、覆寫、虛擬網卡、DNS 都解鎖，可以自己改；以後面板上改了，這台電腦不再自動跟上。內網和內網保底規則照常。",
+        "ok": "改成手動設定"
+      },
+      "toAuto": {
+        "title": "改回自動設定？",
+        "body": "換回本節點的訂閱，虛擬網卡、DNS 照面板配好；手動改過的上網設定會被蓋掉，自己加的訂閱留著。",
+        "ok": "改回自動設定"
+      }
+    },
+    "locked": "自動設定",
+    "lockedTip": "自動設定下鎖住了，點這裡到設定改成手動設定",
+    "tunLocked": "自動設定：按面板部署嚮導配好，已鎖定。要改去面板，或到「設定 → MoonSage」改成手動設定。",
+    "tunFloor": "內網網段、VPS 位址也排除：內網的封包直接進 AWG，不經虛擬網卡（內網保底規則一直加著）",
+    "dnsLocked": "自動設定下用面板訂閱裡的",
+    "bannerAuto": "自動設定：訂閱、覆寫、虛擬網卡、DNS 都跟著面板上本機節點的設定走，已鎖定。",
+    "bannerManual": "手動設定：訂閱、覆寫、虛擬網卡、DNS 都自己改，和原版一樣。內網保底規則一直加著；改成會斷內網的樣子會先提醒。",
+    "toManual": "改成手動設定",
+    "toAuto": "改回自動設定",
+    "notUsed": "自動設定下不用",
+    "floor": {
+      "title": "內網保底規則",
+      "tag": "自帶",
+      "on": "一直開著",
+      "desc": "最後加，覆寫改不掉：內網網段、內網名稱走 AWG 網卡，VPS 位址和 moonsaged、wstunnel 直連，前門名稱不走 fake-ip"
+    },
+    "reminder": "這幾項內網要用，改了也會由內網保底照樣加上：{{items}}",
+    "subFailed": "上次更新失敗，用的是 {{time}} 那份",
+    "tunUnavailable": "虛擬網卡開不了：這台電腦還沒裝系統服務（首次執行嚮導會裝），內網照通。",
+    "bundle": {
+      "title": "MoonSage service",
+      "versions": "Installed {{installed}}, app carries {{bundled}}",
+      "notInstalled": "not installed",
+      "upgrade": "Upgrade",
+      "replace": "Use the app's copy",
+      "noBundle": "This build doesn't carry the MoonSage service (development build)",
+      "prompt": "A newer MoonSage service {{version}} is available: upgrade it in Settings → MoonSage",
+      "installed": "The MoonSage service is installed",
+      "setup": "Finish setup"
+    },
+    "outdated": "The MoonSage service is too old; auto config starts after you upgrade it"
+  },
+  "enroll": {
+    "notEnrolled": "這台還沒登記",
+    "notEnrolledDetail": "裝置 {{name}} 在等批准，二維碼在精靈裡",
+    "welcome": "歡迎使用 MoonSage",
+    "steps": {
+      "register": "登記這台電腦",
+      "connect": "連上內網和訂閱",
+      "killswitch": "斷網保護"
+    },
+    "approveTitle": "在面板上批准這台電腦",
+    "approveHelp": "在自己的管理面板開啟核准新裝置頁面並貼上登記碼，或在伺服器上用命令列核准。",
+    "scan": "用已連內網的手機掃",
+    "name": "裝置名",
+    "fingerprint": "公鑰指紋",
+    "fingerprintHelp": "面板確認頁上顯示的要和它一樣",
+    "copyCode": "複製登記碼",
+    "copied": "登記碼已複製",
+    "waiting": "等你批准…批准後自動連上內網、加上訂閱，不用再做別的。",
+    "expiresIn": "登記碼 {{left}} 後作廢",
+    "codeGone": "二維碼已作廢（5 分鐘）。剛才批准了的話，{{until}} 前還會接上；沒批准就重新產生。",
+    "void": {
+      "expired": "登記碼已作廢",
+      "cancelled": "登記已撤銷",
+      "failed": "批准了，但這台電腦用不了這份設定",
+      "bad_reply": "前門回的不是登記檔案"
+    },
+    "renew": "重新產生登記碼",
+    "cancel": "撤銷登記",
+    "pollErr": "問前門出錯（接著問）：{{err}}",
+    "form": {
+      "help": "本機產生鑰匙，私鑰不離開這台電腦；產生後用已連內網的裝置掃碼批准。要輸一次管理員密碼。",
+      "nameHelp": "字母、數字、點、底線、連字號；面板批准時還能改",
+      "front": "伺服器配對位址",
+      "frontHelp": "網域或公用 IPv4，可附連接埠，例如 203.0.113.5:8444。",
+      "more": "更多",
+      "panel": "面板位址",
+      "panelHelp": "選填。輸入管理面板的 HTTP(S) 位址，即可產生開啟核准頁面的二維碼。",
+      "start": "產生登記碼",
+      "helpWin": "Keys are generated on this computer and the private key never leaves it; approve by scanning with a device already on the intranet. Needs one click on \"Yes\" in the elevation prompt (UAC).",
+      "helpLinux": "A key pair is generated here; the private key never leaves this computer. Approve it by scanning from a device already on the intranet. You enter the administrator password once: that one time installs AmneziaWG, the MoonSage service and the core (takes a few minutes)."
+    },
+    "notInstalled": {
+      "title": "先裝內網服務",
+      "help": "還沒裝 MoonSage 的內網服務（moonsaged）。在終端機裡進安裝包所在的目錄，跑這一行：",
+      "after": "裝好以後這裡自動往下走。",
+      "helpWin": "The MoonSage intranet service (moonsaged) is not installed: rerun the MoonSage installer, then come back here."
+    },
+    "error": "看不到 moonsaged：{{message}}",
+    "importLink": "已有面板下載的節點設定？匯入檔案",
+    "import": {
+      "title": "匯入面板下載的節點設定",
+      "help": "選面板下載的 *-main.conf（旁邊要有同名的 *-backup1.conf），再貼這個節點的訂閱連結。要輸一次管理員密碼。",
+      "file": "選 *-main.conf",
+      "chosen": "已選：{{file}}",
+      "link": "訂閱連結",
+      "linkHelp": "面板節點卡片上那個，https:// 開頭",
+      "go": "匯入",
+      "busy": "正在匯入…",
+      "helpWin": "Pick the *-main.conf downloaded from the panel (the matching *-backup1.conf must be next to it), then paste this node's subscription link. Needs one click on \"Yes\" in the elevation prompt (UAC)."
+    },
+    "done": {
+      "title": "已連上內網",
+      "detail": "節點 {{node}}，內網位址 {{address}}",
+      "sub": "訂閱已自動加上：MoonSage · {{node}}",
+      "subPending": "正在加本節點的訂閱…",
+      "tunService": "開虛擬網卡要裝一個系統服務",
+      "tunInstall": "安裝",
+      "tunReady": "虛擬網卡的系統服務已裝好",
+      "intranetOnly": "此裝置僅連接內部網路，網際網路仍由本機直接連線。"
+    },
+    "next": "下一步",
+    "back": "上一步",
+    "later": "以後再說",
+    "finish": "完成",
+    "enterWizard": "登記這台電腦",
+    "banner": "這台還沒登記：到精靈裡掃碼登記，或匯入面板下載的設定",
+    "copy": "複製",
+    "stopped": "這台已經裝好了（登記過或匯入過），只是 moonsaged 沒在跑：終端機裡 sudo launchctl kickstart -k system/io.github.je00.moonsaged，或者重新開機。",
+    "install": {
+      "title": "Install the MoonSage service",
+      "help": "MoonSage's intranet service (moonsaged) isn't installed on this Mac. The app carries {{version}}; click below to install it (you'll be asked for your Mac password once).",
+      "button": "Install the MoonSage service",
+      "after": "This page moves on automatically once it's installed."
+    },
+    "moveApp": {
+      "title": "Move MoonSage into Applications first",
+      "titleWin": "The MoonSage service comes with the installer",
+      "titleLinux": "Something is wrong with the MoonSage installation"
+    },
+    "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
+    "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "codeOnly": "此二維碼包含登記碼。",
+    "secretCode": "登記碼及二維碼須長期保密。請當面掃描，或直接貼到自己的面板或 SSH 工作階段。請勿截圖或透過聊天工具轉傳。",
+    "startOffline": "離線匯入",
+    "offlineWaiting": "核准後，下載裝置設定檔並在本機匯入。",
+    "pickProfile": "選擇裝置設定檔",
+    "profileImported": "已匯入，請刪除下載的檔案。"
+  },
+  "devices": {
+    "tab": {
+      "status": "Status",
+      "devices": "Devices"
+    },
+    "view": {
+      "graph": "Graph",
+      "list": "List"
+    },
+    "retest": "Retest",
+    "retesting": "Testing…",
+    "retestOne": "Retest this one",
+    "side": {
+      "outbound": "I can reach · {{n}}",
+      "inbound": "Can reach me · {{n}}"
+    },
+    "search": "Search name, address, port",
+    "sep": ", ",
+    "sepParts": "; ",
+    "local": "This Mac",
+    "localSub": "{{address}}",
+    "hub": "VPS",
+    "hubSub": "Hub",
+    "more": "+{{n}} more",
+    "moreSub": "{{online}} online · {{offline}} offline",
+    "moreUnseen": "Can't see right now",
+    "moreFilter": "{{n}} folded in the graph",
+    "clearFilter": "Show all",
+    "card": {
+      "unseen": "— Can't see right now",
+      "bad": "Port down · {{ports}}",
+      "off": "Offline · {{ago}}",
+      "never": "Offline · never connected",
+      "quiet": "VLESS · no traffic",
+      "unknown": "Online status unknown",
+      "traffic": "VLESS · traffic",
+      "connected": "Connected · {{service}}",
+      "ok": "OK · {{rtt}}",
+      "pingOk": "OK · ping replied",
+      "pingNoReply": "Online · no ping reply",
+      "notProbed": "Online · not tested",
+      "online": "Online"
+    },
+    "service": {
+      "ssh": "SSH",
+      "web": "Web",
+      "smb": "File sharing",
+      "rdp": "Remote Desktop",
+      "vnc": "Screen Sharing"
+    },
+    "online": {
+      "unseen": "Can't see right now",
+      "hub": "Hub",
+      "recent": "Online · {{ago}}",
+      "idle": "Offline · {{ago}}",
+      "never": "Offline · never connected",
+      "traffic": "VLESS · traffic",
+      "quiet": "VLESS · no traffic",
+      "unknown": "Unknown"
+    },
+    "port": {
+      "notProbed": "Not tested · click Retest",
+      "reason": {
+        "inbound_only": "It can only reach this Mac; not tested",
+        "online_unknown": "Online status unknown; not tested",
+        "offline": "Offline; not tested",
+        "no_address": "No intranet address; not tested",
+        "outside_network": "Address outside the intranet; not tested",
+        "ranges": "Range grant; ports not tested one by one",
+        "udp_only": "Only UDP ports granted; not tested",
+        "unknown_scope": "Grant not understood; not tested",
+        "no_ports": "No explicit ports; not tested"
+      },
+      "ok": "{{port}} open · {{rtt}}",
+      "fail": {
+        "refused": "{{port}} refused",
+        "timeout": "{{port}} no answer",
+        "unreachable": "{{port}} unreachable",
+        "error": "{{port}} failed"
+      },
+      "pingOk": "ping replied · {{rtt}} (full grant, ping only)",
+      "pingOkRanged": "ping replied · {{rtt}}",
+      "pingNoReplyRanged": "no ping reply",
+      "ping": {
+        "no_reply": "no ping reply (full grant, ping only)",
+        "no_permission": "ping needs root; not tested"
+      },
+      "skipped": "{{n}} more ports not tested (at most 5 per device)",
+      "ranges": "port ranges not tested one by one",
+      "udp": "UDP not tested",
+      "measuredAgo": " (tested {{n}} min ago)"
+    },
+    "conn": {
+      "in": "it → this Mac {{service}}",
+      "out": "this Mac → it {{service}}",
+      "title": "Connected",
+      "none": "None"
+    },
+    "line": {
+      "down": {
+        "daemon": "Down · switching lines",
+        "unreachable": "Down · device API and probe target silent",
+        "link_down": "Disconnected by hand"
+      },
+      "tcp": "TCP fallback",
+      "udp": "UDP {{entry}}"
+    },
+    "entry": {
+      "main": "main",
+      "backup1": "backup 1",
+      "backup2": "backup 2"
+    },
+    "path": "Path (measured)",
+    "route": {
+      "title": "Route",
+      "badge": "Direct",
+      "direct": "direct ({{via}})",
+      "directRtt": "direct ({{via}}), round trip {{rtt}} ms",
+      "handshake": "path found ({{via}}), handshaking; traffic still goes via the VPS",
+      "handshakeNoVia": "path found, handshaking; traffic still goes via the VPS",
+      "trying": "punching a hole; traffic goes via the VPS",
+      "heard": "peer is there; traffic goes via the VPS",
+      "waiting": "waiting for a reply; traffic goes via the VPS",
+      "silent": "no reply (probably an old version or offline); traffic goes via the VPS",
+      "relay": "traffic goes via the VPS",
+      "fails": "; {{n}} rounds failed in a row",
+      "retryIn": "; {{n}} rounds failed in a row, trying again in {{min}} min",
+      "notListed": "via the VPS (not on the direct list: both devices must allow each other on all ports in the panel)",
+      "via": {
+        "ipv6": "IPv6",
+        "lan": "LAN",
+        "ipv4": "public IPv4"
+      }
+    },
+    "seg": {
+      "one": "This Mac → VPS",
+      "two": "VPS → {{name}}",
+      "three": "{{name}} ports",
+      "unseen2": "Can't reach the VPS, so can't ask",
+      "isVps": "It is the VPS; nothing to check here",
+      "recent": "Online · handshake {{ago}}",
+      "idle": "Offline · last handshake {{ago}}",
+      "never": "Never connected to the VPS",
+      "unknown": "The VPS can't tell whether it is online",
+      "unseen3": "Will test once segment 1 is back"
+    },
+    "conclusion": {
+      "line_down": "Broken at segment 1: this Mac lost the VPS; it is not {{name}}’s problem. Check again once the line is back.",
+      "vless": "It is a VLESS device: it can only reach this Mac, and all we know is whether it had traffic recently.",
+      "offline": "Broken at segment 2: it is offline (last handshake {{ago}}). Lid closed or powered off; not a fault.",
+      "never": "Broken at segment 2: it has never connected to the VPS. Is it set up and powered on?",
+      "online_unknown": "Segment 2 unknown: the VPS can't read online status, so ports were not tested.",
+      "inbound_only": "First two segments OK. It can reach this Mac; this Mac has no grant to reach it, so no ports tested.",
+      "ping_no_reply": "First two segments OK; no ping reply. Many systems ignore ping, so this doesn't mean it is unreachable.",
+      "ok_partial": "All three segments OK (tested ports open; ranges, UDP and extra ports not tested).",
+      "ok": "All three segments OK.",
+      "not_probed": "First two segments OK; ports not tested yet. Click “Retest this one”.",
+      "no_probe": "First two segments OK; {{why}}.",
+      "ports_refused": "Broken at segment 3: {{refused}} refused the connection: it is there, but nothing listens on that port.",
+      "ports_silent": "Broken at segment 3: {{silent}} did not answer: probably its firewall blocks the intranet.",
+      "ports_mixed": "Broken at segment 3: {{refused}} refused (nothing listens there); {{silent}} did not answer (probably its firewall)."
+    },
+    "kind": {
+      "awg": "AWG",
+      "vless": "VLESS",
+      "vps": "VPS"
+    },
+    "direction": {
+      "mutual": "↔ Both ways",
+      "outbound": "→ I can reach",
+      "inbound": "← Can reach me"
+    },
+    "dirShort": {
+      "mutual": "↔",
+      "outbound": "→",
+      "inbound": "←"
+    },
+    "grants": {
+      "title": "Grants (panel)",
+      "out": "I can reach it",
+      "in": "It can reach me",
+      "none": "No grant"
+    },
+    "act": {
+      "ssh": "Copy SSH command",
+      "web": "Open web page",
+      "rdp": "Open Remote Desktop",
+      "vnc": "Open Screen Sharing",
+      "copy": "Copy address",
+      "pin": "Pin",
+      "unpin": "Unpin",
+      "copied": "Copied"
+    },
+    "cols": {
+      "device": "Device · direction",
+      "online": "Online (VPS handshake)",
+      "port": "Ports (tested here)",
+      "conn": "Connected",
+      "grant": "Grant (panel)"
+    },
+    "sortNote": "Order: port down → connected → pinned → online → offline",
+    "legend": "Solid = this Mac's line (measured)   Dashed = grant direction from the panel   ● OK / port down   ○ offline (asleep or off; not a problem)",
+    "panel": "See the whole network in the panel ↗",
+    "selectHint": "Click a device to see its path",
+    "empty": "The panel has no grants involving this Mac.",
+    "emptySide": "No devices on this side.",
+    "noMatch": "Nothing found.",
+    "banner": {
+      "title": "This Mac lost the VPS",
+      "daemon": "None of the devices below can be seen right now; it isn't their fault. Switching lines, usually back within a minute.",
+      "unreachable": "None of the devices below can be seen right now; it isn't their fault: the VPS device API and the probe target are both silent.",
+      "noView": "No device list yet; check again once the line is back.",
+      "toStatus": "See lines →"
+    },
+    "linkDown": "The intranet was disconnected by hand. Connect it to see devices.",
+    "notReady": "moonsaged isn't running yet, or this Mac isn't enrolled: check the Status tab.",
+    "probeLimited": "Just tested; wait a few seconds before retesting.",
+    "onlineUnavailable": "The VPS can't read online status right now: online is unknown, so ports are not tested.",
+    "loading": "Loading devices…",
+    "error": "Can't read devices: {{message}}",
+    "keepOld": "Showing the last list.",
+    "lineShort": {
+      "down": "✕ Down",
+      "link_down": "Disconnected"
+    },
+    "probeCut": "This round did not finish (moonsaged is busy); showing the last results. Retest in a moment."
+  },
+  "migrate": {
+    "title": "Import from Clash Verge",
+    "help": "Found Clash Verge's subscriptions and settings. You can import them: subscriptions (greyed out under auto config, usable in manual config), appearance, hotkeys, latency test, system proxy, ports, proxy mode. The virtual NIC, DNS, WebDAV account and startup script are not imported. Nothing on the Clash Verge side changes.",
+    "autostart": "So the two don't both start at login, turn off Clash Verge's launch at login (you can restore it in Settings)",
+    "running": "Clash Verge is still running: the two fight over ports and the virtual NIC. Quit Clash Verge first (and turn off its launch at login if set). MoonSage starts its core once it's gone.",
+    "import": "Import",
+    "again": "Import again (only what's missing)",
+    "skip": "Skip",
+    "done": "Imported:",
+    "restore": "Restore Clash Verge's launch at login",
+    "restoreHelp": "Its launch at login was turned off during import; click to put it back",
+    "restoreDone": "Clash Verge's launch at login is restored",
+    "tunConflict": "Another mihomo virtual adapter ({{names}}, e.g. Clash Verge) is also on and the two fight over routes: turn off its virtual adapter in Clash Verge and quit it.",
+    "helpLinux": "Found Clash Verge's subscriptions and settings. You can bring in: subscriptions (greyed out under auto config, usable in manual config), appearance, hotkeys, latency tests, system proxy, proxy mode. Ports are not imported (both stay installed and each keeps its own ports); the virtual adapter, DNS, WebDAV account and startup script are not imported either. Nothing changes on the Clash Verge side: turn off its autostart and virtual adapter in its own settings."
+  },
+  "killswitch": {
+    "name": "Kill switch",
+    "tabTun": "TUN",
+    "added": "Added by MoonSage",
+    "tooltip": "When the proxy core is not running, no program may reach the internet directly, so your real IP never leaks; direct DNS is always blocked",
+    "settings": "Kill switch settings",
+    "intro": "When the proxy core is not running, no program may reach the internet directly, so your real IP never leaks; direct DNS is always blocked. Once on, it is active from boot.",
+    "needService": "The kill switch only recognizes a proxy core run as administrator through the system service; without the service (the core runs as a normal user) it never recognizes it, and turning the kill switch on cuts the internet.",
+    "title": {
+      "unknown": "Can't see the kill switch: {{message}}",
+      "enroll": "This computer isn't enrolled yet: the kill switch can be turned on after enrolling",
+      "outdated": "This MoonSage service has no kill switch yet: upgrade it in Settings → MoonSage",
+      "not_loaded": "The kill switch is on but its rules are not loaded: right now it is as good as off",
+      "stuck": "The kill switch rules were not removed: the internet may still be blocked",
+      "paused": "Direct for now: protection resumes at {{time}} ({{left}} left)",
+      "pausedNoTime": "Direct for now, protection resumes automatically",
+      "blocked": "Kill switch on: the proxy core is not running, the internet is cut (intranet still works)",
+      "blockedUnrecognized": "Kill switch on: the proxy core was not recognized, the internet is blocked",
+      "blockedSidecar": "Kill switch on: the core the app runs by itself is not recognized, the internet is blocked",
+      "on": "Kill switch on: the proxy core is running, the internet works as usual",
+      "off": "Kill switch off: when the proxy core is not running, programs reach the internet directly"
+    },
+    "problem": {
+      "error": "Error: {{error}}",
+      "notLoaded": "The rules did not load and moonsaged gave no reason",
+      "stuck": "The kill switch is off (or paused), yet its rules are still in pf and moonsaged gave no reason",
+      "otherAnchor": "Another kill switch (pf anchor {{anchor}}) is still loaded: with both loaded, whichever comes first wins",
+      "notRecognized": "The proxy core is running but the kill switch did not recognize it (names it looks for: {{names}}); the internet is blocked",
+      "sidecar": "The proxy core is run by the app as a normal user (the system service is not installed); the kill switch can't recognize it, so the internet stays cut",
+      "coreStopped": "The proxy core is not running: the kill switch is cutting the internet so your real IP does not leak",
+      "coreGone": "The proxy core is gone: the kill switch is cutting the internet so your real IP does not leak",
+      "egress": "Internet traffic leaves through {{iface}} (a physical interface), not the virtual NIC",
+      "blackhole": "{{warning}}",
+      "stuckWin": "The kill switch is off (or going direct), but its WFP rules are still there and moonsaged did not say why",
+      "stuckLinux": "The kill switch is off (or going direct), but its nft table (inet moonsage) is still there and moonsaged did not say why"
+    },
+    "fix": {
+      "error": "moonsaged retries every 5 seconds. If it keeps failing, run Diagnose on the Intranet page and send the report to your admin.",
+      "otherAnchor": "Keep this one on and uninstall the other one; this one takes effect after that.",
+      "notRecognized": "If you need the internet now, click \"Go direct for 5 minutes\"; then click \"Restart core\" in Settings → Clash core. If it is still not recognized, run Diagnose on the Intranet page and send the report to your admin.",
+      "sidecar": "Click \"Install service\" (asks for your computer password once); the core then runs as administrator and the kill switch recognizes it. Until then turn the kill switch off, or click \"Go direct for 5 minutes\".",
+      "coreStopped": "The internet comes back once the core is running. If you need it now (say, a hotel or airport Wi-Fi login page), click \"Go direct for 5 minutes\".",
+      "coreGone": "The internet comes back once the core is running. If you need it now (say, a hotel or airport Wi-Fi login page), click \"Go direct for 5 minutes\".",
+      "egress": "Only programs that use the system proxy can reach the internet; direct connections are blocked. To let every program through, turn on \"Virtual NIC mode\" in the home page's Network Settings card; under auto config it turns on by itself, and if it hasn't, the system service is most likely not installed yet.",
+      "blackholeCovered": "The kill switch is on, so this gap is closed: intranet packets never leave through a physical interface.",
+      "blackholeOpen": "Turning the kill switch on closes this gap.",
+      "blackhole": "To fix it for good: close the tunnel holding this range (most likely one in the AmneziaWG app); after a reboot MoonSage adds its blackhole. If a home interface holds it (your home network overlaps the intranet), change the router's subnet."
+    },
+    "row": {
+      "core": "Proxy core",
+      "rules": "Rules",
+      "egress": "Internet exit",
+      "dns": "Direct DNS",
+      "awg": "Intranet",
+      "checked": "Last check"
+    },
+    "value": {
+      "coreRunning": "Running · {{name}} (PID {{pid}})",
+      "coreMissing": "Not recognized (names: {{names}})",
+      "rulesCore": "Loaded: core running, the core may go direct",
+      "rulesBlocked": "Loaded: only LAN, DHCP and the exceptions",
+      "rulesOff": "Not loaded (off)",
+      "rulesPaused": "Removed (direct for now)",
+      "rulesNone": "Not loaded",
+      "rulesStuck": "Not removed: the internet may still be blocked",
+      "egressTunnel": "{{iface}} · tunnel, allowed",
+      "egressPhysical": "{{iface}} · physical interface",
+      "dnsBlocked": "Blocked",
+      "dnsOpen": "Not blocked",
+      "awgTunnelOnly": "{{cidrs}} only through the tunnel"
+    },
+    "from": {
+      "none": "No address yet, not reachable for now",
+      "dohAgo": "DoH · {{ago}}",
+      "cacheAgo": "Last result · {{ago}}",
+      "doh": "DoH",
+      "cache": "Last result",
+      "seed": "Initial value",
+      "ip": "Is an IP"
+    },
+    "pause": "Go direct for 5 minutes",
+    "pauseHelp": "For hotel and airport Wi-Fi login pages; protection resumes automatically. Turning protection on or off and going direct all need your computer password or Touch ID.",
+    "resume": "Resume now",
+    "installService": "Install service",
+    "confirm": {
+      "title": "The system service is not installed",
+      "body": "The system service is not installed on this computer and the core runs as a normal user, so turning the kill switch on cuts the internet completely: the kill switch only recognizes a core run as administrator through the system service. Install the system service first (asks for your computer password once), then turn it on.",
+      "force": "Turn on anyway"
+    },
+    "exceptions": "Direct exceptions",
+    "exceptionsHelp": "Reachable even when the proxy core is not running",
+    "col": {
+      "domain": "Address",
+      "port": "Port",
+      "addrs": "Resolves to",
+      "source": "Source"
+    },
+    "source": {
+      "auto": "Auto · client profile",
+      "manual": "Manual"
+    },
+    "noManual": "No manual exceptions yet.",
+    "add": {
+      "title": "Add one",
+      "domain": "Domain or IPv4",
+      "port": "Port",
+      "proto": "Protocol",
+      "submit": "Add",
+      "badDomain": "Write a domain (e.g. www.example.com) or an IPv4 address: letters, digits, dots, hyphens; no https://, no port",
+      "badPort": "Port must be 1–65535",
+      "dupManual": "This one is already a manual exception",
+      "dupAuto": "The automatic exceptions already have this one"
+    },
+    "delete": "Delete this one",
+    "gaps": "Known gaps: no rules from boot until the MoonSage service starts; up to about 0.5 s from the core exiting to removing its allowance; while the core runs, programs running as administrator can still bind a physical interface; up to 5 s to restore pf after another program disables or flushes it; if the service can't start while going direct, it stays direct.",
+    "notice": {
+      "on": "Kill switch on",
+      "off": "Kill switch off",
+      "paused": "Direct for 5 minutes, protection resumes automatically",
+      "resumed": "Kill switch resumed",
+      "added": "Exception added: {{rule}}",
+      "deleted": "Exception deleted: {{rule}}",
+      "slow": "The command finished but the status hasn't caught up yet: check again in a few seconds"
+    },
+    "wizard": {
+      "lead": "When on, if the proxy core (built into the app) is not running, this computer can't reach the internet and your real IP never leaks; the intranet still works.",
+      "pause": "When hotel or airport Wi-Fi wants you to log in first, click \"Go direct for 5 minutes\"; protection resumes automatically.",
+      "auth": "Turning it on, off or going direct all need your computer password or Touch ID, so programs without your password can't turn it off.",
+      "later": "Off by default. You can turn it on or off later in the Kill switch tab of the home page's Network Settings card, or in Settings → System."
+    },
+    "gapsWin": "Known gaps: turning the kill switch on cuts direct connections that are already open (the system rechecks them under the new rules); during the first seconds of boot, before the MoonSage service starts, internet is not blocked; while the core runs, its own direct traffic leaves through the physical adapter; with UAC set to \"Never notify\", programs in the same account can elevate silently; VMs on a Hyper-V external switch are not covered; if the service cannot start while going direct, it stays direct.",
+    "gapsLinux": "Known gaps: no rules before the kill switch boot unit loads them at boot; up to about 0.5 s while the core exits or restarts before the rules are swapped; only cores inside the privileged services are allowed (MoonSage's, and the one of the proxy app you migrated from if it is installed), so other root daemons (apt, snap updates) binding the physical adapter are blocked; if another program flushes nft (systemctl restart nftables and the like) the rules come back within 5 s, and stay gone while the MoonSage service is stopped; programs that can craft raw packets (root, containers) can carry data in IPv6 neighbour discovery; if the service cannot start while going direct, it stays direct.",
+    "noProxy": {
+      "off": "這台裝置沒有設定代理。",
+      "offFix": "斷網保護僅用於啟用代理時防止外洩。",
+      "enabled": "伺服器已撤除這台裝置的代理，斷網保護仍在封鎖外網。",
+      "enabledFix": "關閉斷網保護即可恢復直連。"
+    }
+  },
+  "leftover": {
+    "title": "Network settings were not restored",
+    "message": "When MoonSage last quit it could not restore {{what}}, and the proxy core is not running now, so this Mac may be offline. Restoring needs administrator rights: after you click Fix, macOS asks for your password in a box that says “MoonSage wants to restore the system proxy and DNS”.",
+    "what": {
+      "both": "the system proxy and DNS",
+      "proxy": "the system proxy",
+      "dns": "DNS"
+    },
+    "fix": "Fix",
+    "later": "Later",
+    "fixed": "Restored {{fixed}}",
+    "nothingLeft": "Nothing left to restore: the system proxy and DNS no longer point at MoonSage, or another program is using the proxy port (so MoonSage leaves it alone)",
+    "partial": "Restored {{fixed}}, but {{left}} is still not restored. Click Fix to try again, or change it yourself in System Settings > Network",
+    "notFixed": "Nothing was restored: {{left}} is unchanged. Click Fix to try again, or change it yourself in System Settings > Network",
+    "writeFailed": "Nothing was restored: macOS did not allow writing the network settings, so {{left}} is unchanged. Click Fix to try again, or change it yourself in System Settings > Network",
+    "manual": "MoonSage cannot restore {{left}} automatically. Please change it yourself in System Settings > Network",
+    "cancelled": "Nothing changed: the password prompt was cancelled. Click Fix again to restore.",
+    "notNeeded": "The proxy core is running and manages the proxy and DNS, so there is nothing to fix",
+    "skipped": "Nothing changed: the proxy core was running when you authenticated, so it manages the proxy and DNS"
+  },
+  "punct": {
+    "list": ", ",
+    "label": ": ",
+    "clause": "; ",
+    "gap": " "
+  },
+  "update": {
+    "mirror": "更新鏡像位址",
+    "mirrorTip": "選填，給連不上 GitHub 的網路用：填一個 https 基底位址，那裡放著和 GitHub 發布頁一樣的檔案（含 latest.json）。先試它，不行再試 GitHub；更新包照樣核對簽章。",
+    "mirrorInvalid": "更新鏡像位址要以 https:// 開頭，不能帶 ?、# 或帳號"
+  }
+}

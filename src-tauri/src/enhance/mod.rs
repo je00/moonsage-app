@@ -98,6 +98,17 @@ impl Default for ProfileItems {
     }
 }
 
+impl ProfileItems {
+    /// MoonSage：只留订阅本身，链上的覆写都换成默认的（不做事）。
+    fn only_subscription(self) -> Self {
+        Self {
+            config: self.config,
+            profile_name: self.profile_name,
+            ..Self::default()
+        }
+    }
+}
+
 async fn chain_item_or_default(item: Option<&PrfItem>, default_item: impl FnOnce() -> ChainItem) -> ChainItem {
     if let Some(item) = item {
         <Option<ChainItem>>::from_async(item).await.unwrap_or_else(default_item)
@@ -134,7 +145,8 @@ async fn get_config_values(profile_uid: &str) -> ConfigValues {
         enable_builtin_enhanced.unwrap_or(true),
         verge_socks_enabled.unwrap_or(false),
         verge_http_enabled.unwrap_or(false),
-        dns_settings.enabled,
+        // MoonSage：自动配置下 DNS 覆写当关（Z8d 方案第一节 3）
+        dns_settings.enabled && crate::moonsage::autocfg::dns_override_allowed(),
     );
 
     #[cfg(not(target_os = "windows"))]
@@ -894,6 +906,12 @@ pub async fn enhance(
     } = cfg_vals;
 
     let profile = collect_profile_items(profiles).await?;
+    // MoonSage：自动配置下 Merge、Script、扩展规则这些不参与合成（Z8d 方案第一节 2）
+    let profile = if crate::moonsage::autocfg::skip_overrides() {
+        profile.only_subscription()
+    } else {
+        profile
+    };
     let dns_override = DnsOverrideState::new(
         profile_uid,
         dns_override_source(profile_uid, &profile.config)?,
@@ -960,6 +978,8 @@ pub async fn enhance(
     notify_discarded_keys(authoritative.overridden(&authoritative, &authoritative.current(&config)));
     let config = authoritative.enforce(config);
     let config = ensure_lan_bind_address(config);
+    // MoonSage：内网保底层，订阅、Merge、Script 改不掉（Z8d 方案第一节 4）
+    let config = crate::moonsage::autocfg::apply_floor(config);
 
     let config = cleanup_proxy_groups(config);
     let config = use_sort(config);

@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "build": { "removeUnusedCommands": false },
+  "app": {
+    "security": {
+      "capabilities": [
+        "desktop-capability",
+        "migrated",
+        {
+          "identifier": "moonsage-e2e",
+          "platforms": ["macOS"],
+          "windows": ["main"],
+          "permissions": ["wdio-webdriver:default"]
+        }
+      ]
+    }
+  }
+}

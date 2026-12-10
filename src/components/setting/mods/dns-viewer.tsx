@@ -32,12 +32,15 @@ import {
   MonacoEditor,
   Switch,
 } from '@/components/base'
+import { reminderText } from '@/components/moonsage/moonsage-view'
 import { useClash } from '@/hooks/use-clash'
+import { useMoonsageConfig } from '@/hooks/use-moonsage-config'
 import { useProfiles } from '@/hooks/use-profiles'
 import { useVerge } from '@/hooks/use-verge'
 import {
   applyDnsConfig,
   getDnsConfigContent,
+  moonsageReminders,
   saveDnsConfig,
   validateDnsConfig,
 } from '@/services/cmds'
@@ -192,6 +195,8 @@ const DEFAULT_DNS_CONFIG = {
 
 export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
   const { t } = useTranslation()
+  // MoonSage：自动配置下 DNS 覆写锁在关，不再套用；手动配置下存之前提醒拿掉了哪些内网要用的（Z8d 方案第一节 6）
+  const dnsLocked = useMoonsageConfig().locks.dns
   const { mutateClash } = useClash()
   const { verge } = useVerge()
   const { current: currentProfile } = useProfiles()
@@ -520,6 +525,12 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
         config = parsedConfig as Record<string, any>
       }
 
+      const reminders = await moonsageReminders(null, config.dns ?? {}).catch(
+        () => [],
+      )
+      if (reminders.length) {
+        showNotice.info(reminderText(reminders, t as never))
+      }
       await mutate(() => saveDnsConfig(config), {
         id: 'save-dns-config',
         errorNotice: false,
@@ -561,7 +572,7 @@ export function DnsViewer({ ref }: { ref?: Ref<DialogRef> }) {
         return
       }
 
-      if (dnsEnabled) {
+      if (dnsEnabled && !dnsLocked) {
         await mutate(() => applyDnsConfig(true), {
           id: 'apply-dns-config',
           errorNotice: false,

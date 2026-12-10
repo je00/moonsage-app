@@ -1,0 +1,13 @@
+<svg width="36" height="36" viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg">
+  <rect width="36" height="36" rx="18" fill="url(#intranet-gradient)"/>
+  <path d="M16.2 9.5c-4.7 1-8 5.2-8 10 0 5.6 4.5 10 10 10 2.6 0 5-1 6.8-2.6-6.4.6-11.6-4.4-11.6-10.6 0-2.6.9-4.9 2.8-6.8Z" fill="white"/>
+  <circle cx="23.5" cy="12.5" r="1.6" fill="white"/>
+  <circle cx="27" cy="21" r="1.4" fill="white"/>
+  <defs>
+    <linearGradient id="intranet-gradient" x1="18" y1="0" x2="18" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0.2" stop-color="#82CCEF"/>
+      <stop offset="0.6" stop-color="#3D9CC4"/>
+      <stop offset="0.9" stop-color="#1C7091"/>
+    </linearGradient>
+  </defs>
+</svg>

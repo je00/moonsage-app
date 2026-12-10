@@ -159,7 +159,8 @@ impl CoreManager {
         use crate::constants::files::RUNTIME_CONFIG;
 
         let runtime_path = dirs::app_home_dir()?.join(RUNTIME_CONFIG);
-        let clash_config = &Config::clash().await.latest_arc().0;
+        // MoonSage：退到默认最小配置时也带上内网保底层，不让内网走 DIRECT（审查中 2）
+        let clash_config = &crate::moonsage::autocfg::apply_floor(Config::clash().await.latest_arc().0.clone());
 
         Config::runtime().await.edit_draft(|d| {
             *d = IRuntime {

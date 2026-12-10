@@ -25,10 +25,35 @@ const DNS_RESTORE_TIMEOUT: Duration =
 #[cfg(not(target_os = "macos"))]
 const DNS_RESTORE_TIMEOUT: Duration = Duration::ZERO;
 
+// MoonSage（Z8i）：停内核失败以后替服务关系统代理、拼管理员计划的上限（moonsage::exit_fallback）。
+#[cfg(target_os = "macos")]
+const PROXY_FALLBACK_TIMEOUT: Duration = crate::moonsage::exit_fallback::PROXY_TIMEOUT;
+#[cfg(not(target_os = "macos"))]
+const PROXY_FALLBACK_TIMEOUT: Duration = Duration::ZERO;
+#[cfg(target_os = "macos")]
+const ADMIN_PLAN_TIMEOUT: Duration = crate::moonsage::exit_fallback::PLAN_TIMEOUT;
+#[cfg(not(target_os = "macos"))]
+const ADMIN_PLAN_TIMEOUT: Duration = Duration::ZERO;
+
 // Backstop for when the cleanup's own deadlines cannot fire.
 const SESSION_ENDING_HARD_DEADLINE: Duration = SESSION_ENDING_STOP_TIMEOUT
+    .saturating_add(PROXY_FALLBACK_TIMEOUT)
     .saturating_add(DNS_RESTORE_TIMEOUT)
+    .saturating_add(ADMIN_PLAN_TIMEOUT)
     .saturating_add(Duration::from_secs(1));
+// MoonSage（Z8i 审查低 5）：被要求退出时主线程最多占这么久，别再往上加
+const _: () = assert!(SESSION_ENDING_HARD_DEADLINE.as_secs() <= 15);
+
+/// MoonSage（Z8i）：停内核失败以后以当前用户改回代理、DNS 的一步。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub enum RestoreStep {
+    Done,
+    /// 失败了，原因不是权限（以 root 再跑一遍也一样）：只记日志
+    Failed,
+    /// 没有管理员权限写不了：退出时可以起管理员认证，启动时提议「修复」
+    NeedsAdmin,
+}
 
 #[derive(Debug, Clone, Default)]
 pub struct CleanupResult {
@@ -38,8 +63,24 @@ pub struct CleanupResult {
     pub stop_error: Option<String>,
 }
 
-const fn should_abort_exit_after_cleanup(core_stopped: bool) -> bool {
-    !core_stopped
+/// MoonSage（Z8i）：服务已经没了（IPC 口不在）时停不了内核。上游这里清掉退出标志、弹通知，照样退出，靠后面的
+/// 尽力清理再停一次，服务没了那一次也停不了，代理、DNS 都留着（z8-mac 实测）；改成就地改回再退。
+const fn should_abort_exit_after_cleanup(core_stopped: bool, service_gone: bool) -> bool {
+    !core_stopped && !service_gone
+}
+
+/// MoonSage（Z8i）：macOS 上特权服务的 IPC 口没人在听了（被卸了、被杀了留下旧的套接字文件）。
+/// 连一下：文件不在、连上被拒都算没了；连得上、没权限连这些算在（照上游）。
+#[cfg(target_os = "macos")]
+fn service_ipc_gone() -> bool {
+    matches!(
+        std::os::unix::net::UnixStream::connect(clash_verge_service_ipc::IPC_PATH),
+        Err(error) if matches!(error.kind(), std::io::ErrorKind::NotFound | std::io::ErrorKind::ConnectionRefused)
+    )
+}
+#[cfg(not(target_os = "macos"))]
+const fn service_ipc_gone() -> bool {
+    false
 }
 
 async fn run_exit_cleanup_transition<Stop, StopFuture, Ancillary, AncillaryFuture>(
@@ -75,30 +116,115 @@ where
     run_exit_cleanup_transition(stop_core, ancillary_cleanup).await
 }
 
-async fn run_session_ending_cleanup_transition<Stop, StopFuture, DeadlineFuture, Ancillary, AncillaryFuture>(
+/// MoonSage（Z8i）：这条退出拦不住，停内核失败也要接着把系统代理、DNS 改回去，不然用户断网。
+/// 交互退出（`run_interactive_cleanup_transition`）照旧。
+async fn run_session_ending_cleanup_transition<
+    Stop,
+    StopFuture,
+    DeadlineFuture,
+    ProxyFallback,
+    ProxyFallbackFuture,
+    RestoreDns,
+    RestoreDnsFuture,
+    ServiceGone,
+    AdminFallback,
+    AdminFallbackFuture,
+>(
     stop_core: Stop,
     stop_deadline: DeadlineFuture,
-    ancillary_cleanup: Ancillary,
+    clear_proxy_after_failed_stop: ProxyFallback,
+    restore_dns: RestoreDns,
+    service_gone: ServiceGone,
+    admin_fallback: AdminFallback,
 ) -> CleanupResult
 where
     Stop: FnOnce() -> StopFuture,
     StopFuture: std::future::Future<Output = bool>,
     DeadlineFuture: std::future::Future<Output = ()>,
-    Ancillary: FnOnce() -> AncillaryFuture,
-    AncillaryFuture: std::future::Future<Output = bool>,
+    ProxyFallback: FnOnce() -> ProxyFallbackFuture,
+    ProxyFallbackFuture: std::future::Future<Output = RestoreStep>,
+    RestoreDns: FnOnce() -> RestoreDnsFuture,
+    RestoreDnsFuture: std::future::Future<Output = RestoreStep>,
+    ServiceGone: FnOnce() -> bool,
+    AdminFallback: FnOnce(bool, bool) -> AdminFallbackFuture,
+    AdminFallbackFuture: std::future::Future<Output = ()>,
 {
-    run_exit_cleanup_transition(
-        || async {
-            tokio::select! {
-                biased;
-                stopped = stop_core() => stopped,
-                () = stop_deadline => false,
-            }
-        },
-        ancillary_cleanup,
-    )
-    .await
+    let core_stopped = tokio::select! {
+        biased;
+        stopped = stop_core() => stopped,
+        () = stop_deadline => false,
+    };
+    let (proxy, dns) = if core_stopped {
+        // A stopped core already took the system proxy down with it.
+        (RestoreStep::Done, restore_dns().await)
+    } else {
+        restore_after_failed_stop_with(clear_proxy_after_failed_stop, restore_dns, service_gone, admin_fallback).await
+    };
+    CleanupResult {
+        all_success: core_stopped && proxy == RestoreStep::Done && dns == RestoreStep::Done,
+        core_stopped,
+        stop_error: None,
+    }
 }
+
+/// MoonSage（Z8i）：停内核失败以后以当前用户关代理、改回 DNS。有一半是因为没有管理员权限才改不回、服务又确实没了，
+/// 才起管理员认证（审查中 3：服务还在只是慢、原因不是权限都不起）；起的那一下只拼要管理员的那一半（中 2）。
+async fn restore_after_failed_stop_with<Proxy, ProxyFuture, Dns, DnsFuture, Gone, Admin, AdminFuture>(
+    clear_proxy: Proxy,
+    restore_dns: Dns,
+    service_gone: Gone,
+    admin: Admin,
+) -> (RestoreStep, RestoreStep)
+where
+    Proxy: FnOnce() -> ProxyFuture,
+    ProxyFuture: std::future::Future<Output = RestoreStep>,
+    Dns: FnOnce() -> DnsFuture,
+    DnsFuture: std::future::Future<Output = RestoreStep>,
+    Gone: FnOnce() -> bool,
+    Admin: FnOnce(bool, bool) -> AdminFuture,
+    AdminFuture: std::future::Future<Output = ()>,
+{
+    let proxy = clear_proxy().await;
+    let dns = restore_dns().await;
+    let (proxy_needs_admin, dns_needs_admin) = (proxy == RestoreStep::NeedsAdmin, dns == RestoreStep::NeedsAdmin);
+    if (proxy_needs_admin || dns_needs_admin) && service_gone() {
+        admin(proxy_needs_admin, dns_needs_admin).await;
+    }
+    (proxy, dns)
+}
+
+/// macOS 上服务模式的系统代理是服务写的、停内核时由服务关；服务没了就没人关，这里以当前用户关。
+/// 别的系统停内核之前 App 自己先关了代理（本机那条路），停失败时没有要补的。
+#[cfg(target_os = "macos")]
+async fn clear_proxy_after_failed_stop() -> RestoreStep {
+    crate::moonsage::exit_fallback::clear_proxy_step("Core stop failed").await
+}
+// 别的系统上没有要等的，照 restore_dns_after_core_stop 的样子留成 async（当回调传）
+#[cfg(not(target_os = "macos"))]
+#[allow(clippy::unused_async)]
+async fn clear_proxy_after_failed_stop() -> RestoreStep {
+    RestoreStep::Done
+}
+
+/// 被要求退出（和服务没了时的托盘「退出」）时改回 DNS。
+#[cfg(target_os = "macos")]
+async fn restore_dns_on_session_ending() -> RestoreStep {
+    crate::moonsage::exit_fallback::restore_dns_step("Exit cleanup", DNS_RESTORE_TIMEOUT).await
+}
+#[cfg(not(target_os = "macos"))]
+#[allow(clippy::unused_async)]
+async fn restore_dns_on_session_ending() -> RestoreStep {
+    RestoreStep::Done
+}
+
+/// 以当前用户改不回、要管理员：macOS 上起一次管理员认证（不等它，moonsage::exit_fallback）。
+#[cfg(target_os = "macos")]
+async fn admin_fallback_after_failed_cleanup(proxy: bool, dns: bool) {
+    crate::moonsage::exit_fallback::escalate_on_exit(proxy, dns).await;
+}
+#[cfg(not(target_os = "macos"))]
+#[allow(clippy::unused_async)]
+async fn admin_fallback_after_failed_cleanup(_proxy: bool, _dns: bool) {}
 
 async fn restore_dns_after_core_stop() -> bool {
     #[cfg(target_os = "macos")]
@@ -137,7 +263,24 @@ pub async fn quit() {
 
     Config::apply_all_and_save_file().await;
 
-    let cleanup_result = clean_async().await;
+    let mut cleanup_result = clean_async().await;
+    let service_gone = !cleanup_result.core_stopped && service_ipc_gone();
+    if service_gone {
+        logging!(
+            warn,
+            Type::System,
+            "Core stop failed and the service IPC is gone; restoring the system proxy and DNS, then exiting"
+        );
+        let (proxy, dns) = restore_after_failed_stop_with(
+            clear_proxy_after_failed_stop,
+            restore_dns_on_session_ending,
+            || true,
+            admin_fallback_after_failed_cleanup,
+        )
+        .await;
+        cleanup_result.all_success =
+            proxy == RestoreStep::Done && dns == RestoreStep::Done && cleanup_result.all_success;
+    }
 
     logging!(
         info,
@@ -146,7 +289,7 @@ pub async fn quit() {
         if cleanup_result.all_success { 0 } else { 1 }
     );
 
-    if should_abort_exit_after_cleanup(cleanup_result.core_stopped) {
+    if should_abort_exit_after_cleanup(cleanup_result.core_stopped, service_gone) {
         handle::Handle::global().clear_is_exiting();
         // A failed stop may still have marked the core stopped, and exit cleanup skipped the DNS restore.
         // A core that kept running keeps its DNS, whatever an unapplied config draft says.
@@ -282,7 +425,10 @@ async fn clean_session_ending_best_effort() -> CleanupResult {
                 SESSION_ENDING_STOP_TIMEOUT.as_secs()
             );
         },
-        restore_dns_after_core_stop,
+        clear_proxy_after_failed_stop,
+        restore_dns_on_session_ending,
+        service_ipc_gone,
+        admin_fallback_after_failed_cleanup,
     )
     .await;
 
@@ -322,7 +468,7 @@ pub async fn hide() {
 #[cfg(test)]
 mod tests {
     use super::{
-        run_interactive_cleanup_transition, run_session_ending_cleanup_transition, run_with_hard_deadline,
+        RestoreStep, run_interactive_cleanup_transition, run_session_ending_cleanup_transition, run_with_hard_deadline,
         should_abort_exit_after_cleanup,
     };
     use parking_lot::Mutex;
@@ -353,8 +499,15 @@ mod tests {
 
     #[test]
     fn exit_aborts_when_controlled_core_stop_fails() {
-        assert!(should_abort_exit_after_cleanup(false));
-        assert!(!should_abort_exit_after_cleanup(true));
+        assert!(should_abort_exit_after_cleanup(false, false));
+        assert!(!should_abort_exit_after_cleanup(true, false));
+    }
+
+    // Z8i：服务没了就停不了内核，取消退出等于留着断网的代理：改回以后照样退
+    #[test]
+    fn exit_proceeds_when_the_service_is_gone() {
+        assert!(!should_abort_exit_after_cleanup(false, true));
+        assert!(!should_abort_exit_after_cleanup(true, true));
     }
 
     #[test]
@@ -458,7 +611,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn session_ending_cleanup_may_cancel_stop_and_skips_ancillary_after_timeout() {
+    async fn session_ending_cleanup_may_cancel_stop_and_still_cleans_up_after_timeout() {
         let calls = Arc::new(Mutex::new(Vec::new()));
         let stop_started = Arc::new(Barrier::new(2));
         let deadline_started = Arc::new(Barrier::new(2));
@@ -477,7 +630,7 @@ mod tests {
                         cancelled: stop_cancelled,
                         completed: stop_completed,
                     };
-                    calls.lock().push("core_stop");
+                    calls.lock().push("core_stop".to_owned());
                     stop_started.wait().await;
                     pending::<bool>().await
                 }
@@ -493,8 +646,22 @@ mod tests {
             {
                 let calls = Arc::clone(&calls);
                 move || async move {
-                    calls.lock().push("ancillary_cleanup");
-                    true
+                    calls.lock().push("proxy_fallback".to_owned());
+                    RestoreStep::Done
+                }
+            },
+            {
+                let calls = Arc::clone(&calls);
+                move || async move {
+                    calls.lock().push("restore_dns".to_owned());
+                    RestoreStep::Done
+                }
+            },
+            || true,
+            {
+                let calls = Arc::clone(&calls);
+                move |proxy: bool, dns: bool| async move {
+                    calls.lock().push(format!("admin proxy={proxy} dns={dns}"));
                 }
             },
         ));
@@ -511,6 +678,161 @@ mod tests {
         assert!(!result.core_stopped);
         assert!(!result.all_success);
         assert!(stop_cancelled.load(Ordering::Acquire));
-        assert_eq!(&*calls.lock(), &["core_stop"]);
+        assert_eq!(&*calls.lock(), &["core_stop", "proxy_fallback", "restore_dns"]);
+    }
+
+    /// Z8i：尽力清理只看各步的结果，按（停内核，以当前用户关代理，改回 DNS，服务没了）跑一遍，记下走了哪几步。
+    async fn session_ending_with(
+        stopped: bool,
+        proxy: RestoreStep,
+        dns: RestoreStep,
+        gone: bool,
+    ) -> (super::CleanupResult, Vec<String>) {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let result = run_session_ending_cleanup_transition(
+            {
+                let calls = Arc::clone(&calls);
+                move || async move {
+                    calls.lock().push("core_stop".to_owned());
+                    stopped
+                }
+            },
+            pending::<()>(),
+            {
+                let calls = Arc::clone(&calls);
+                move || async move {
+                    calls.lock().push("proxy_fallback".to_owned());
+                    proxy
+                }
+            },
+            {
+                let calls = Arc::clone(&calls);
+                move || async move {
+                    calls.lock().push("restore_dns".to_owned());
+                    dns
+                }
+            },
+            {
+                let calls = Arc::clone(&calls);
+                move || {
+                    calls.lock().push("service_gone?".to_owned());
+                    gone
+                }
+            },
+            {
+                let calls = Arc::clone(&calls);
+                move |proxy: bool, dns: bool| async move {
+                    calls.lock().push(format!("admin proxy={proxy} dns={dns}"));
+                }
+            },
+        )
+        .await;
+        let calls = calls.lock().clone();
+        (result, calls)
+    }
+
+    use RestoreStep::{Done, Failed, NeedsAdmin};
+
+    // 服务先没了，停内核立刻失败（日志「IPC path unavailable」那次）：照样关代理、改回 DNS；都成了不起认证
+    #[tokio::test]
+    async fn session_ending_cleanup_restores_proxy_and_dns_after_stop_failure() {
+        let (result, calls) = session_ending_with(false, Done, Done, true).await;
+        assert!(!result.core_stopped);
+        assert!(!result.all_success);
+        assert_eq!(calls, ["core_stop", "proxy_fallback", "restore_dns"]);
+    }
+
+    // 关代理缺权限、服务没了：只拼代理那一半起认证
+    #[tokio::test]
+    async fn session_ending_cleanup_escalates_only_the_proxy_half() {
+        let (result, calls) = session_ending_with(false, NeedsAdmin, Done, true).await;
+        assert!(!result.all_success);
+        assert_eq!(
+            calls,
+            [
+                "core_stop",
+                "proxy_fallback",
+                "restore_dns",
+                "service_gone?",
+                "admin proxy=true dns=false"
+            ]
+        );
+    }
+
+    // 只有 DNS 缺权限：认证那一下不碰代理（审查中 2）
+    #[tokio::test]
+    async fn session_ending_cleanup_escalates_only_the_dns_half() {
+        let (_, calls) = session_ending_with(false, Done, NeedsAdmin, true).await;
+        assert_eq!(
+            calls,
+            [
+                "core_stop",
+                "proxy_fallback",
+                "restore_dns",
+                "service_gone?",
+                "admin proxy=false dns=true"
+            ]
+        );
+    }
+
+    // 失败的原因不是权限：以 root 再跑一遍也一样，不起认证（审查中 3）
+    #[tokio::test]
+    async fn session_ending_cleanup_does_not_escalate_other_failures() {
+        let (result, calls) = session_ending_with(false, Failed, Failed, true).await;
+        assert!(!result.all_success);
+        assert_eq!(calls, ["core_stop", "proxy_fallback", "restore_dns"]);
+    }
+
+    // 服务还在（只是停超时、出错）：不起认证（审查中 3）
+    #[tokio::test]
+    async fn session_ending_cleanup_does_not_escalate_while_the_service_is_there() {
+        let (_, calls) = session_ending_with(false, NeedsAdmin, NeedsAdmin, false).await;
+        assert_eq!(calls, ["core_stop", "proxy_fallback", "restore_dns", "service_gone?"]);
+    }
+
+    // 停下来了就不碰代理（内核那边已经关了），只改回 DNS；正常退出这条不变，DNS 缺权限也照上游不起认证
+    #[tokio::test]
+    async fn session_ending_cleanup_keeps_the_clean_stop_path() {
+        let (result, calls) = session_ending_with(true, Done, Done, true).await;
+        assert!(result.core_stopped);
+        assert!(result.all_success);
+        assert_eq!(calls, ["core_stop", "restore_dns"]);
+
+        let (result, calls) = session_ending_with(true, Done, NeedsAdmin, true).await;
+        assert!(result.core_stopped);
+        assert!(!result.all_success);
+        assert_eq!(calls, ["core_stop", "restore_dns"]);
+    }
+
+    // 托盘「退出」服务没了时走的同一步（quit() 里 service_gone 已核过，传 || true）
+    #[tokio::test]
+    async fn restore_after_failed_stop_runs_both_halves_then_escalates() {
+        let calls = Arc::new(Mutex::new(Vec::new()));
+        let (proxy, dns) = super::restore_after_failed_stop_with(
+            {
+                let calls = Arc::clone(&calls);
+                move || async move {
+                    calls.lock().push("proxy".to_owned());
+                    NeedsAdmin
+                }
+            },
+            {
+                let calls = Arc::clone(&calls);
+                move || async move {
+                    calls.lock().push("dns".to_owned());
+                    NeedsAdmin
+                }
+            },
+            || true,
+            {
+                let calls = Arc::clone(&calls);
+                move |proxy: bool, dns: bool| async move {
+                    calls.lock().push(format!("admin proxy={proxy} dns={dns}"));
+                }
+            },
+        )
+        .await;
+        assert_eq!((proxy, dns), (NeedsAdmin, NeedsAdmin));
+        assert_eq!(&*calls.lock(), &["proxy", "dns", "admin proxy=true dns=true"]);
     }
 }

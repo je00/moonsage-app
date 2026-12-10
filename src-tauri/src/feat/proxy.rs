@@ -74,6 +74,9 @@ const fn toggle_operation(requested: bool) -> FailedOperation {
 pub async fn toggle_tun_mode(not_save_file: Option<bool>) -> bool {
     let current = Config::verge().await.latest_arc().enable_tun_mode.unwrap_or(false);
     let enable = !current;
+    if !enable && !crate::moonsage::autocfg::check_and_notice(crate::moonsage::autocfg::Action::TurnOffTun) {
+        return current; // MoonSage：自动配置下托盘、快捷键不能关虚拟网卡
+    }
 
     match super::patch_verge(
         &IVerge {

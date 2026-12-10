@@ -323,13 +323,20 @@ mod tests {
 
     #[test]
     fn configured_ports_include_disabled_listener_assignments() {
-        let ports = configured_listener_ports(&IClashTemp::template(), &IVerge::template());
-        assert!(ports.contains(&7898));
-        assert!(ports.contains(&7899));
-        assert!(ports.contains(&9097));
+        // MoonSage（92）：默认端口取 constants.rs（Linux 上那组和 Clash Verge 错开；macOS、Windows 还是 7895–7899、9097）
+        use crate::constants::network::{DEFAULT_EXTERNAL_CONTROLLER, ports};
+        let got = configured_listener_ports(&IClashTemp::template(), &IVerge::template());
+        let ctrl: u16 = DEFAULT_EXTERNAL_CONTROLLER
+            .rsplit(':')
+            .next()
+            .and_then(|p| p.parse().ok())
+            .unwrap_or(0);
+        assert!(got.contains(&ports::DEFAULT_SOCKS));
+        assert!(got.contains(&ports::DEFAULT_HTTP));
+        assert!(got.contains(&ctrl));
         #[cfg(not(target_os = "windows"))]
-        assert!(ports.contains(&7895));
+        assert!(got.contains(&ports::DEFAULT_REDIR));
         #[cfg(target_os = "linux")]
-        assert!(ports.contains(&7896));
+        assert!(got.contains(&ports::DEFAULT_TPROXY));
     }
 }

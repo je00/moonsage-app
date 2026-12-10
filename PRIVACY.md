@@ -1,14 +1,14 @@
 # Privacy Policy
 
-**Applies to:** the Clash Verge Rev desktop application for Windows, macOS and
-Linux, distributed from
-<https://github.com/clash-verge-rev/clash-verge-rev/releases>.
+**Applies to:** the MoonSage desktop application for Windows, macOS and Linux
+(a fork of Clash Verge Rev), distributed from
+<https://github.com/je00/moonsage-app/releases>.
 
-**Last updated:** 2026-09-09
+**Last updated:** 2026-12-08
 
-Clash Verge Rev is a free and open-source graphical client for the
-[mihomo](https://github.com/MetaCubeX/mihomo) proxy core, maintained by
-volunteers. The project has no company behind it, no user accounts, and no
+MoonSage Desktop is a free and open-source graphical client for the
+[mihomo](https://github.com/MetaCubeX/mihomo) proxy core and the MoonSage
+self-hosted intranet, maintained by volunteers. The project has no company behind it, no user accounts, and no
 server of its own that the application talks to.
 
 ## 1. Summary
@@ -23,15 +23,14 @@ server of its own that the application talks to.
 - The application connects only to endpoints that you configure (proxy servers,
   subscription URLs, backup server) or to the third-party services listed in
   Section 4. None of them are operated by this project.
-- Two connections are enabled by default and are not part of your own proxy
-  configuration: the **application update check** (Section 4.3) and the **IP
-  information card** on the Home page (Section 4.5). Both are described below,
-  and Section 6 explains how to turn them off.
+- One connection is enabled by default and is not part of your own proxy
+  configuration: the **IP information card** on the Home page (Section 4.5).
+  It is described below, and Section 6 explains how to avoid it.
 
 ## 2. Who is responsible
 
-The Clash Verge Rev maintainers, reachable through the project's issue tracker
-at <https://github.com/clash-verge-rev/clash-verge-rev/issues>. Because the
+The MoonSage maintainers, reachable through the project's issue tracker
+at <https://github.com/je00/moonsage-app/issues>. Because the
 application performs no data collection, there is no data controller
 relationship, no processing agreement, and no data to request or erase from us.
 
@@ -41,9 +40,9 @@ All application data lives in a single directory:
 
 | Platform | Location |
 | --- | --- |
-| Windows | `%APPDATA%\io.github.clash-verge-rev.clash-verge-rev` |
-| macOS | `~/Library/Application Support/io.github.clash-verge-rev.clash-verge-rev` |
-| Linux | `$XDG_DATA_HOME/io.github.clash-verge-rev.clash-verge-rev` (usually `~/.local/share/…`) |
+| Windows | `%APPDATA%\io.github.je00.moonsage` |
+| macOS | `~/Library/Application Support/io.github.je00.moonsage` |
+| Linux | `$XDG_DATA_HOME/io.github.je00.moonsage` (usually `~/.local/share/…`) |
 
 It contains:
 
@@ -90,26 +89,29 @@ your IP address and this request; it is the same request your browser would
 make. Requests can be sent directly, through the system proxy, or through the
 application's own proxy port, as configured per profile.
 
-### 4.3 Application update check — *enabled by default*
+### 4.3 Application update check — *disabled by default*
 
-On startup the application asks whether a newer release exists, in order, from:
+Automatic update checks are disabled by default (`auto_check_update: false`).
+When you manually check for updates or enable automatic update checks in
+Settings, the application requests `latest.json` from GitHub Releases
+(<https://github.com/je00/moonsage-app/releases/latest/download/latest.json>)
+and, if configured, the custom update mirror URL you entered in Settings.
+Downloaded update packages are verified against the bundled minisign public key
+and signed version metadata before installation.
 
-- `https://update.hwdns.net/…` and `https://gh-proxy.org/…` (third-party GitHub
-  mirrors, used for reachability in restricted networks)
-- `https://github.com/clash-verge-rev/clash-verge-rev/releases/…`
+### 4.4 Proxy core update — *not available*
 
-The request carries only what any HTTP request carries: your IP address, the
-`User-Agent` and the requested file. No identifier is generated or sent, and no
-result is reported back to the project. Downloaded updates are verified against
-a Minisign public key compiled into the application.
+The mihomo core is pinned to the version bundled with the application and is
+upgraded together with it; the application does not download cores on its own.
 
-Disable it in *Settings → Miscellaneous → Auto Check Update*.
+### 4.4a MoonSage service and intranet
 
-### 4.4 Proxy core update — *user-initiated*
-
-Updating the mihomo core downloads it from GitHub Releases
-(`https://github.com/MetaCubeX/mihomo/releases/…`) only when you start the
-update.
+The application talks to the local MoonSage daemon (`moonsaged`) over a local
+control socket (a Unix socket on macOS and Linux, a named pipe on Windows); this
+never leaves your device. When you enroll a device, the application sends the
+enrollment code or subscription link you entered to the MoonSage server you
+specified, through `moonsaged`. The intranet tunnel connects only to the
+server in your profile. None of these servers are operated by this project.
 
 ### 4.5 IP information card — *enabled by default*
 
@@ -174,14 +176,13 @@ policies:
 - **External dashboards** — opening a web dashboard (metacubexd, Yacd, Zash
   Board) loads a third-party site in your browser; it then talks to your local
   core.
-- **GitHub** — hosts the source, releases and update metadata; it sees download
-  requests, and anything you post in issues is public.
+- **GitHub** — hosts the source and releases; it sees download requests, and
+  anything you post in issues is public.
 - **Your proxy and subscription providers**, and any WebDAV or DNS provider you
   configure, are independent of this project and govern their own data handling.
 
 ## 6. Your controls
 
-- *Settings → Miscellaneous → Auto Check Update* — turn off the update check.
 - *Settings → Miscellaneous → Auto Log Clean* — set log retention, or `Never Clean`.
 - Per-profile update interval — turn off automatic subscription refresh.
 - WebDAV backup is inactive until you enter server details, and can be cleared
@@ -204,5 +205,5 @@ history. The date at the top reflects the most recent change.
 ## 9. Contact
 
 Open an issue at
-<https://github.com/clash-verge-rev/clash-verge-rev/issues>. Please do not
+<https://github.com/je00/moonsage-app/issues>. Please do not
 include logs or configuration files containing credentials in public issues.

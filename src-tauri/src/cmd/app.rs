@@ -55,6 +55,23 @@ pub async fn restart_app() -> CmdResult<()> {
     Ok(())
 }
 
+/// MoonSage（oss-ci-release-signing）：前端查更新也走 `SilentUpdater::check`，和下载安装用同一组地址（含设置里的镜像）。
+#[derive(serde::Serialize, specta::Type)]
+pub struct AppUpdate {
+    version: std::string::String,
+    body: Option<std::string::String>,
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn check_update(app_handle: AppHandle) -> CmdResult<Option<AppUpdate>> {
+    let update = SilentUpdater::check(&app_handle).await.stringify_err()?;
+    Ok(update.map(|u| AppUpdate {
+        version: u.version,
+        body: u.body,
+    }))
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn install_update(

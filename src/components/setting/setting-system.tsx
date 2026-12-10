@@ -2,6 +2,7 @@ import React, { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { DialogRef, Switch, TooltipIcon } from '@/components/base'
+import { KillswitchSettingRow } from '@/components/moonsage/killswitch/killswitch-panel'
 import ProxyControlSwitches from '@/components/shared/proxy-control-switches'
 import { useVerge } from '@/hooks/use-verge'
 
@@ -46,6 +47,9 @@ const SettingSystem = ({ onError }: Props) => {
         label={t('settings.sections.system.toggles.systemProxy')}
         onError={onError}
       />
+
+      {/* MoonSage：断网保护一行，⚙ 开对话框（Z8h 方案） */}
+      <KillswitchSettingRow />
 
       <SettingItem label={t('settings.sections.system.fields.autoLaunch')}>
         <GuardState

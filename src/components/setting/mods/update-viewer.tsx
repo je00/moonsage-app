@@ -327,9 +327,8 @@ export function UpdateViewer({ ref }: { ref?: Ref<DialogRef> }) {
             size="small"
             sx={{ whiteSpace: 'nowrap' }}
             onClick={() => {
-              openUrlWithNotice(
-                `https://github.com/clash-verge-rev/clash-verge-rev/releases/tag/v${updateInfo?.version}`,
-              )
+              // MoonSage：发布页在 MoonSage 自己的仓库
+              openUrlWithNotice('https://github.com/je00/moonsage-app/releases')
             }}
           >
             {t('settings.modals.update.actions.goToRelease')}

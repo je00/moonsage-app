@@ -263,6 +263,687 @@ export interface TranslationResources {
         title: string
       }
     }
+    moonsage: {
+      about: {
+        basedOn: string
+        title: string
+      }
+      config: {
+        auto: string
+        autoDesc: string
+        bannerAuto: string
+        bannerManual: string
+        bundle: {
+          installed: string
+          noBundle: string
+          notInstalled: string
+          prompt: string
+          replace: string
+          setup: string
+          title: string
+          upgrade: string
+          versions: string
+        }
+        confirm: {
+          toAuto: {
+            body: string
+            ok: string
+            title: string
+          }
+          toManual: {
+            body: string
+            ok: string
+            title: string
+          }
+        }
+        dnsLocked: string
+        doctor: string
+        doctorOpen: string
+        floor: {
+          desc: string
+          on: string
+          tag: string
+          title: string
+        }
+        home: {
+          ask: string
+          hint: string
+          hintWin: string
+          label: {
+            none: string
+            off: string
+            on: string
+            onNetwork: string
+          }
+          no: string
+          state: {
+            ask: string
+            away: string
+            home: string
+            none: string
+            off: string
+            pending: string
+          }
+          title: string
+          unknown: string
+          yes: string
+        }
+        locked: string
+        lockedTip: string
+        node: string
+        noFacts: string
+        notUsed: string
+        outdated: string
+        profile: string
+        profileAt: string
+        profileNever: string
+        reminder: string
+        subFailed: string
+        title: string
+        toAuto: string
+        toManual: string
+        tunFloor: string
+        tunLocked: string
+        tunUnavailable: string
+      }
+      devices: {
+        act: {
+          copied: string
+          copy: string
+          pin: string
+          rdp: string
+          ssh: string
+          unpin: string
+          vnc: string
+          web: string
+        }
+        banner: {
+          daemon: string
+          noView: string
+          title: string
+          toStatus: string
+          unreachable: string
+        }
+        card: {
+          bad: string
+          connected: string
+          never: string
+          notProbed: string
+          off: string
+          ok: string
+          online: string
+          pingNoReply: string
+          pingOk: string
+          quiet: string
+          traffic: string
+          unknown: string
+          unseen: string
+        }
+        clearFilter: string
+        cols: {
+          conn: string
+          device: string
+          grant: string
+          online: string
+          port: string
+        }
+        conclusion: {
+          inbound_only: string
+          line_down: string
+          never: string
+          no_probe: string
+          not_probed: string
+          offline: string
+          ok: string
+          ok_partial: string
+          online_unknown: string
+          ping_no_reply: string
+          ports_mixed: string
+          ports_refused: string
+          ports_silent: string
+          vless: string
+        }
+        conn: {
+          in: string
+          none: string
+          out: string
+          title: string
+        }
+        direction: {
+          inbound: string
+          mutual: string
+          outbound: string
+        }
+        dirShort: {
+          inbound: string
+          mutual: string
+          outbound: string
+        }
+        empty: string
+        emptySide: string
+        entry: {
+          backup1: string
+          backup2: string
+          main: string
+        }
+        error: string
+        grants: {
+          in: string
+          none: string
+          out: string
+          title: string
+        }
+        hub: string
+        hubSub: string
+        keepOld: string
+        kind: {
+          awg: string
+          vless: string
+          vps: string
+        }
+        legend: string
+        line: {
+          down: {
+            daemon: string
+            link_down: string
+            unreachable: string
+          }
+          tcp: string
+          udp: string
+        }
+        lineShort: {
+          down: string
+          link_down: string
+        }
+        linkDown: string
+        loading: string
+        local: string
+        localSub: string
+        more: string
+        moreFilter: string
+        moreSub: string
+        moreUnseen: string
+        noMatch: string
+        notReady: string
+        online: {
+          hub: string
+          idle: string
+          never: string
+          quiet: string
+          recent: string
+          traffic: string
+          unknown: string
+          unseen: string
+        }
+        onlineUnavailable: string
+        panel: string
+        path: string
+        port: {
+          fail: {
+            error: string
+            refused: string
+            timeout: string
+            unreachable: string
+          }
+          measuredAgo: string
+          notProbed: string
+          ok: string
+          ping: {
+            no_permission: string
+            no_reply: string
+          }
+          pingNoReplyRanged: string
+          pingOk: string
+          pingOkRanged: string
+          ranges: string
+          reason: {
+            inbound_only: string
+            no_address: string
+            no_ports: string
+            offline: string
+            online_unknown: string
+            outside_network: string
+            ranges: string
+            udp_only: string
+            unknown_scope: string
+          }
+          skipped: string
+          udp: string
+        }
+        probeCut: string
+        probeLimited: string
+        retest: string
+        retesting: string
+        retestOne: string
+        route: {
+          badge: string
+          direct: string
+          directRtt: string
+          fails: string
+          handshake: string
+          handshakeNoVia: string
+          heard: string
+          notListed: string
+          relay: string
+          retryIn: string
+          silent: string
+          title: string
+          trying: string
+          via: {
+            ipv4: string
+            ipv6: string
+            lan: string
+          }
+          waiting: string
+        }
+        search: string
+        seg: {
+          idle: string
+          isVps: string
+          never: string
+          one: string
+          recent: string
+          three: string
+          two: string
+          unknown: string
+          unseen2: string
+          unseen3: string
+        }
+        selectHint: string
+        sep: string
+        sepParts: string
+        service: {
+          rdp: string
+          smb: string
+          ssh: string
+          vnc: string
+          web: string
+        }
+        side: {
+          inbound: string
+          outbound: string
+        }
+        sortNote: string
+        tab: {
+          devices: string
+          status: string
+        }
+        view: {
+          graph: string
+          list: string
+        }
+      }
+      enroll: {
+        approveHelp: string
+        approveTitle: string
+        back: string
+        banner: string
+        cancel: string
+        codeGone: string
+        codeOnly: string
+        copied: string
+        copy: string
+        copyCode: string
+        done: {
+          detail: string
+          intranetOnly: string
+          sub: string
+          subPending: string
+          title: string
+          tunInstall: string
+          tunReady: string
+          tunService: string
+        }
+        enterWizard: string
+        error: string
+        expiresIn: string
+        fingerprint: string
+        fingerprintHelp: string
+        finish: string
+        form: {
+          front: string
+          frontHelp: string
+          help: string
+          helpLinux: string
+          helpWin: string
+          more: string
+          nameHelp: string
+          panel: string
+          panelHelp: string
+          start: string
+        }
+        import: {
+          busy: string
+          chosen: string
+          file: string
+          go: string
+          help: string
+          helpWin: string
+          link: string
+          linkHelp: string
+          title: string
+        }
+        importLink: string
+        install: {
+          after: string
+          button: string
+          help: string
+          title: string
+        }
+        later: string
+        moveApp: {
+          title: string
+          titleLinux: string
+          titleWin: string
+        }
+        name: string
+        next: string
+        notEnrolled: string
+        notEnrolledDetail: string
+        notInstalled: {
+          after: string
+          help: string
+          helpWin: string
+          title: string
+        }
+        offlineWaiting: string
+        pickProfile: string
+        pollErr: string
+        profileImported: string
+        renew: string
+        scan: string
+        secretCode: string
+        startOffline: string
+        steps: {
+          connect: string
+          killswitch: string
+          register: string
+        }
+        stopped: string
+        stoppedLinux: string
+        stoppedWin: string
+        void: {
+          bad_reply: string
+          cancelled: string
+          expired: string
+          failed: string
+        }
+        waiting: string
+        welcome: string
+      }
+      intranet: {
+        address: string
+        connect: string
+        connectedTcp: string
+        connectedUdp: string
+        connectedUdpEntry: string
+        doctor: {
+          allOk: string
+          copied: string
+          copy: string
+          hint: string
+          hintWin: string
+          run: string
+          running: string
+          summary: string
+          title: string
+        }
+        down: string
+        handshake: string
+        hint: {
+          bad_reply: string
+          daemon: string
+          no_permission: string
+          no_permissionLinux: string
+          no_permissionWin: string
+          no_reply: string
+          no_replyLinux: string
+          no_replyWin: string
+          not_running: string
+          not_service: string
+        }
+        home: {
+          away: string
+          in: string
+          other: string
+        }
+        ifaceBusy: string
+        ifaceBusyDetail: string
+        lines: {
+          down: string
+          inUse: string
+          off: string
+          standby: string
+          standbyTcp: string
+          tcp: string
+          title: string
+          udp: string
+          udpPlain: string
+          unavailable: string
+        }
+        linkDown: string
+        logs: {
+          empty: string
+          title: string
+        }
+        noHandshake: string
+        notYet: string
+        open: string
+        paren: string
+        pausedDetail: string
+        pin: {
+          auto: string
+          tcp: string
+          udp: string
+        }
+        pinHint: string
+        pinHintWin: string
+        pinLabel: string
+        profilePending: string
+        reason: {
+          locked: string
+          pinnedTcp: string
+          retryIn: string
+        }
+        switches: string
+        switching: string
+        title: string
+      }
+      killswitch: {
+        add: {
+          badDomain: string
+          badPort: string
+          domain: string
+          dupAuto: string
+          dupManual: string
+          port: string
+          proto: string
+          submit: string
+          title: string
+        }
+        added: string
+        col: {
+          addrs: string
+          domain: string
+          port: string
+          source: string
+        }
+        confirm: {
+          body: string
+          force: string
+          title: string
+        }
+        delete: string
+        exceptions: string
+        exceptionsHelp: string
+        fix: {
+          blackhole: string
+          blackholeCovered: string
+          blackholeOpen: string
+          coreGone: string
+          coreStopped: string
+          egress: string
+          error: string
+          notRecognized: string
+          otherAnchor: string
+          sidecar: string
+        }
+        from: {
+          cache: string
+          cacheAgo: string
+          doh: string
+          dohAgo: string
+          ip: string
+          none: string
+          seed: string
+        }
+        gaps: string
+        gapsLinux: string
+        gapsWin: string
+        installService: string
+        intro: string
+        name: string
+        needService: string
+        noManual: string
+        noProxy: {
+          enabled: string
+          enabledFix: string
+          off: string
+          offFix: string
+        }
+        notice: {
+          added: string
+          deleted: string
+          off: string
+          on: string
+          paused: string
+          resumed: string
+          slow: string
+        }
+        pause: string
+        pauseHelp: string
+        problem: {
+          blackhole: string
+          coreGone: string
+          coreStopped: string
+          egress: string
+          error: string
+          notLoaded: string
+          notRecognized: string
+          otherAnchor: string
+          sidecar: string
+          stuck: string
+          stuckLinux: string
+          stuckWin: string
+        }
+        resume: string
+        row: {
+          awg: string
+          checked: string
+          core: string
+          dns: string
+          egress: string
+          rules: string
+        }
+        settings: string
+        source: {
+          auto: string
+          manual: string
+        }
+        tabTun: string
+        title: {
+          blocked: string
+          blockedSidecar: string
+          blockedUnrecognized: string
+          enroll: string
+          not_loaded: string
+          off: string
+          on: string
+          outdated: string
+          paused: string
+          pausedNoTime: string
+          stuck: string
+          unknown: string
+        }
+        tooltip: string
+        value: {
+          awgTunnelOnly: string
+          coreMissing: string
+          coreRunning: string
+          dnsBlocked: string
+          dnsOpen: string
+          egressPhysical: string
+          egressTunnel: string
+          rulesBlocked: string
+          rulesCore: string
+          rulesNone: string
+          rulesOff: string
+          rulesPaused: string
+          rulesStuck: string
+        }
+        wizard: {
+          auth: string
+          later: string
+          lead: string
+          pause: string
+        }
+      }
+      leftover: {
+        cancelled: string
+        fix: string
+        fixed: string
+        later: string
+        manual: string
+        message: string
+        notFixed: string
+        nothingLeft: string
+        notNeeded: string
+        partial: string
+        skipped: string
+        title: string
+        what: {
+          both: string
+          dns: string
+          proxy: string
+        }
+        writeFailed: string
+      }
+      migrate: {
+        again: string
+        autostart: string
+        done: string
+        help: string
+        helpLinux: string
+        import: string
+        restore: string
+        restoreDone: string
+        restoreHelp: string
+        running: string
+        skip: string
+        title: string
+        tunConflict: string
+      }
+      nav: {
+        intranet: string
+      }
+      punct: {
+        clause: string
+        gap: string
+        label: string
+        list: string
+      }
+      time: {
+        daysAgo: string
+        hoursAgo: string
+        minutesAgo: string
+        secondsAgo: string
+      }
+      update: {
+        mirror: string
+        mirrorInvalid: string
+        mirrorTip: string
+      }
+    }
     profiles: {
       components: {
         card: {
@@ -1589,6 +2270,7 @@ export interface TranslationResources {
           noDisney: string
           originalsOnly: string
           pending: string
+          risky: string
           unsupportedRegion: string
           yes: string
         }

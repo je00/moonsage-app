@@ -13,6 +13,7 @@ import {
   openDevTools,
   openLogsDir,
 } from '@/services/cmds'
+import { MOONSAGE_UPDATES_ENABLED } from '@/services/moonsage-flags'
 import { mutate } from '@/services/mutate'
 import { showNotice } from '@/services/notice-service'
 import { checkUpdateSafe as checkUpdate } from '@/services/update'
@@ -126,10 +127,12 @@ const SettingVergeAdvanced = ({ onError: _ }: Props) => {
         label={t('settings.components.verge.advanced.fields.openLogsDir')}
       />
 
-      <SettingItem
-        onClick={onCheckUpdate}
-        label={t('settings.components.verge.advanced.fields.checkUpdates')}
-      />
+      {MOONSAGE_UPDATES_ENABLED && (
+        <SettingItem
+          onClick={onCheckUpdate}
+          label={t('settings.components.verge.advanced.fields.checkUpdates')}
+        />
+      )}
 
       <SettingItem
         onClick={() => {
@@ -183,6 +186,17 @@ const SettingVergeAdvanced = ({ onError: _ }: Props) => {
         }
       >
         <Typography sx={{ py: '7px', pr: 1 }}>v{version}</Typography>
+      </SettingItem>
+
+      {/* MoonSage：GPL-3.0 要说明从哪派生、源码在哪（Z8c 方案第一节 5） */}
+      <SettingItem label={t('moonsage.about.title')}>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ py: '7px', pr: 1, maxWidth: 420 }}
+        >
+          {t('moonsage.about.basedOn')}
+        </Typography>
       </SettingItem>
     </SettingList>
   )

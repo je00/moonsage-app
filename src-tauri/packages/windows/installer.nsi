@@ -342,9 +342,15 @@ Function PageLeaveReinstall
       ReadRegStr $R1 HKLM "$R6" "UninstallString"
       ExecWait '$R1' $0
     ${Else}
-      ReadRegStr $4 SHCTX "${MANUPRODUCTKEY}" ""
+      ; MoonSage（Z9c 审查低 1）：安装目录钉死了（.onInit 末尾），不再从 ${MANUPRODUCTKEY} 取
+      StrCpy $4 "$PROGRAMFILES64\${PRODUCTNAME}"
       ReadRegStr $R1 SHCTX "${UNINSTKEY}" "UninstallString"
-      ${IfThen} $UpdateMode = 1 ${|} StrCpy $R1 "$R1 /UPDATE" ${|} ; append /UPDATE
+      ; MoonSage（Z9c）：升级、降级时「先卸载」也带 /UPDATE：旧卸载程序不卸 moonsaged 和特权服务（不然登记、配置都没了），
+      ; 新版装的时候换程序、重起服务。同版本时用户明说「卸载」才整个卸。
+      ${If} $UpdateMode = 1
+      ${OrIf} $R0 <> 0
+        StrCpy $R1 "$R1 /UPDATE"
+      ${EndIf}
       ${IfThen} $PassiveMode = 1 ${|} StrCpy $R1 "$R1 /P" ${|} ; append /P
       StrCpy $R1 "$R1 _?=$4" ; append uninstall directory
       ExecWait '$R1' $0
@@ -377,9 +383,8 @@ Function PageLeaveReinstall
     !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
 FunctionEnd
 
-; 5. Choose install directory page
-!define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
-!insertmacro MUI_PAGE_DIRECTORY
+; 5. MoonSage（Z9c C3）：不给选安装目录，固定在 Program Files\MoonSage（.onInit 里钉死）。安装包要提权跑装到这里的
+;    moonsage.exe，装进用户写得了的目录中间就能被换掉；moonsaged 本来也固定在 Program Files\MoonSage\service
 
 ; 6. Start menu shortcut page
 Var AppStartMenuFolder
@@ -529,6 +534,9 @@ Function .onInit
   !if "${INSTALLMODE}" == "both"
     !insertmacro MULTIUSER_INIT
   !endif
+
+  ; MoonSage（Z9c C3）：最后一步把安装目录钉回 Program Files\MoonSage，挡住命令行的 /D= 和注册表里记的旧位置
+  StrCpy $INSTDIR "$PROGRAMFILES64\${PRODUCTNAME}"
 FunctionEnd
 
 
@@ -555,152 +563,8 @@ Function CheckVCRuntime64
 FunctionEnd
 
 
-!macro CheckAllVergeProcesses
-  ; Check if clash-verge-service.exe is running
-  !if "${INSTALLMODE}" == "currentUser"
-    nsis_tauri_utils::FindProcessCurrentUser "clash-verge-service.exe"
-  !else
-    nsis_tauri_utils::FindProcess "clash-verge-service.exe"
-  !endif
-  Pop $R0
-  ${If} $R0 = 0
-    DetailPrint "Kill clash-verge-service.exe..."
-    !if "${INSTALLMODE}" == "currentUser"
-      nsis_tauri_utils::KillProcessCurrentUser "clash-verge-service.exe"
-    !else
-      nsis_tauri_utils::KillProcess "clash-verge-service.exe"
-    !endif
-  ${EndIf}
-
-  ; Check if verge-mihomo-alpha.exe is running
-  !if "${INSTALLMODE}" == "currentUser"
-    nsis_tauri_utils::FindProcessCurrentUser "verge-mihomo-alpha.exe"
-  !else
-    nsis_tauri_utils::FindProcess "verge-mihomo-alpha.exe"
-  !endif
-  Pop $R0
-  ${If} $R0 = 0
-    DetailPrint "Kill verge-mihomo-alpha.exe..."
-    !if "${INSTALLMODE}" == "currentUser"
-      nsis_tauri_utils::KillProcessCurrentUser "verge-mihomo-alpha.exe"
-    !else
-      nsis_tauri_utils::KillProcess "verge-mihomo-alpha.exe"
-    !endif
-  ${EndIf}
-
-  ; Check if verge-mihomo.exe is running
-  !if "${INSTALLMODE}" == "currentUser"
-    nsis_tauri_utils::FindProcessCurrentUser "verge-mihomo.exe"
-  !else
-    nsis_tauri_utils::FindProcess "verge-mihomo.exe"
-  !endif
-  Pop $R0
-  ${If} $R0 = 0
-    DetailPrint "Kill verge-mihomo.exe..."
-    !if "${INSTALLMODE}" == "currentUser"
-      nsis_tauri_utils::KillProcessCurrentUser "verge-mihomo.exe"
-    !else
-      nsis_tauri_utils::KillProcess "verge-mihomo.exe"
-    !endif
-  ${EndIf}
-
-  ; Check if clash-meta-alpha.exe is running
-  !if "${INSTALLMODE}" == "currentUser"
-    nsis_tauri_utils::FindProcessCurrentUser "clash-meta-alpha.exe"
-  !else
-    nsis_tauri_utils::FindProcess "clash-meta-alpha.exe"
-  !endif
-  Pop $R0
-  ${If} $R0 = 0
-    DetailPrint "Kill clash-meta-alpha.exe..."
-    !if "${INSTALLMODE}" == "currentUser"
-      nsis_tauri_utils::KillProcessCurrentUser "clash-meta-alpha.exe"
-    !else
-      nsis_tauri_utils::KillProcess "clash-meta-alpha.exe"
-    !endif
-  ${EndIf}
-
-  ; Check if clash-meta.exe is running
-  !if "${INSTALLMODE}" == "currentUser"
-    nsis_tauri_utils::FindProcessCurrentUser "clash-meta.exe"
-  !else
-    nsis_tauri_utils::FindProcess "clash-meta.exe"
-  !endif
-  Pop $R0
-  ${If} $R0 = 0
-    DetailPrint "Kill clash-meta.exe..."
-    !if "${INSTALLMODE}" == "currentUser"
-      nsis_tauri_utils::KillProcessCurrentUser "clash-meta.exe"
-    !else
-      nsis_tauri_utils::KillProcess "clash-meta.exe"
-    !endif
-  ${EndIf}
-!macroend
-
-!macro StartVergeService
-  ; Check if the service exists
-  SimpleSC::ExistsService "clash_verge_service"
-  Pop $0  ; 0: service exists; other: service not exists
-  ; Service exists
-  ${If} $0 == 0
-    Push $0
-    ; Check if the service is running
-    SimpleSC::ServiceIsRunning "clash_verge_service"
-    Pop $0 ; returns an errorcode (<>0) otherwise success (0)
-    Pop $1 ; returns 1 (service is running) - returns 0 (service is not running)
-    ${If} $0 == 0
-      Push $0
-      ${If} $1 == 0
-        DetailPrint "Restart ${PRODUCTNAME} Service..."
-        SimpleSC::StartService "clash_verge_service" "" 30
-      ${EndIf}
-    ${ElseIf} $0 != 0
-      Push $0
-      SimpleSC::GetErrorMessage
-      Pop $0
-      MessageBox MB_OK|MB_ICONSTOP "Check Service Status Error ($0)"
-    ${EndIf}
-  ${EndIf}
-!macroend
-
-!macro RemoveVergeService
-  ; Check if the service exists
-  SimpleSC::ExistsService "clash_verge_service"
-  Pop $0  ; 0: service exists; other: service not exists
-  ; Service exists
-  ${If} $0 == 0
-    Push $0
-    ; Check if the service is running
-    SimpleSC::ServiceIsRunning "clash_verge_service"
-    Pop $0 ; returns an errorcode (<>0) otherwise success (0)
-    Pop $1 ; returns 1 (service is running) - returns 0 (service is not running)
-    ${If} $0 == 0
-      Push $0
-      ${If} $1 == 1
-        DetailPrint "Stop ${PRODUCTNAME} Service..."
-        SimpleSC::StopService "clash_verge_service" 1 30
-        Pop $0 ; returns an errorcode (<>0) otherwise success (0)
-        ${If} $0 == 0
-          DetailPrint "Removing ${PRODUCTNAME} Service..."
-          SimpleSC::RemoveService "clash_verge_service"
-        ${ElseIf} $0 != 0
-          Push $0
-          SimpleSC::GetErrorMessage
-          Pop $0
-          MessageBox MB_OK|MB_ICONSTOP "${PRODUCTNAME} Service Stop Error ($0)"
-        ${EndIf}
-      ${ElseIf} $1 == 0
-        DetailPrint "Removing ${PRODUCTNAME} Service..."
-        SimpleSC::RemoveService "clash_verge_service"
-      ${EndIf}
-    ${ElseIf} $0 != 0
-      Push $0
-      SimpleSC::GetErrorMessage
-      Pop $0
-      MessageBox MB_OK|MB_ICONSTOP "Check Service Status Error ($0)"
-    ${EndIf}
-  ${EndIf}
-!macroend
+; MoonSage（Z9c W6）：上游在这里有杀 Clash Verge 进程、起停它的服务 clash_verge_service 的三个宏，全去掉：
+; 同机装着 Clash Verge 时不碰它（它的内核也叫 verge-mihomo.exe，按名字杀会杀到它）
 
 Section EarlyChecks
   ; Abort silent installer if downgrades is disabled
@@ -788,20 +652,23 @@ Section CheckAndInstallVSRuntime
   ${EndIf}
 
   DetailPrint "正在下载 Visual C++ Redistributable..."
-  nsisdl::download "$VC_REDIST_URL" "$TEMP\$VC_REDIST_EXE"
+  ; MoonSage（Z9c 审查低 2）：下到只有管理员写得了的安装目录里再提权跑，不放用户可写的 %TEMP%
+  CreateDirectory "$INSTDIR\.setup"
+  nsisdl::download "$VC_REDIST_URL" "$INSTDIR\.setup\$VC_REDIST_EXE"
   Pop $0
   ${If} $0 == "success"
     DetailPrint "正在安装 Visual C++ Redistributable..."
-    ExecWait '"$TEMP\$VC_REDIST_EXE" /quiet /norestart' $0
+    ExecWait '"$INSTDIR\.setup\$VC_REDIST_EXE" /quiet /norestart' $0
     ${If} $0 == 0
       DetailPrint "Visual C++ Redistributable 安装成功"
     ${Else}
       DetailPrint "Visual C++ Redistributable 安装失败"
     ${EndIf}
-    Delete "$TEMP\$VC_REDIST_EXE"
   ${Else}
     DetailPrint "Visual C++ Redistributable 下载失败"
   ${EndIf}
+  Delete "$INSTDIR\.setup\$VC_REDIST_EXE"
+  RMDir "$INSTDIR\.setup"
 
   done_vc:
 SectionEnd
@@ -823,9 +690,10 @@ Section WebView2
     ; Skip if updating
     ${If} $UpdateMode <> 1
       !if "${INSTALLWEBVIEW2MODE}" == "downloadBootstrapper"
-        Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+        CreateDirectory "$INSTDIR\.setup" ; MoonSage（Z9c 审查低 2）：不放用户可写的 %TEMP%
+        Delete "$INSTDIR\.setup\MicrosoftEdgeWebview2Setup.exe"
         DetailPrint "$(webview2Downloading)"
-        NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+        NSISdl::download "https://go.microsoft.com/fwlink/p/?LinkId=2124703" "$INSTDIR\.setup\MicrosoftEdgeWebview2Setup.exe"
         Pop $0
         ${If} $0 == "success"
           DetailPrint "$(webview2DownloadSuccess)"
@@ -833,23 +701,25 @@ Section WebView2
           DetailPrint "$(webview2DownloadError)"
           Abort "$(webview2AbortError)"
         ${EndIf}
-        StrCpy $6 "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+        StrCpy $6 "$INSTDIR\.setup\MicrosoftEdgeWebview2Setup.exe"
         Goto install_webview2
       !endif
 
       !if "${INSTALLWEBVIEW2MODE}" == "embedBootstrapper"
-        Delete "$TEMP\MicrosoftEdgeWebview2Setup.exe"
-        File "/oname=$TEMP\MicrosoftEdgeWebview2Setup.exe" "${WEBVIEW2BOOTSTRAPPERPATH}"
+        CreateDirectory "$INSTDIR\.setup" ; MoonSage（Z9c 审查低 2）：不放用户可写的 %TEMP%
+        Delete "$INSTDIR\.setup\MicrosoftEdgeWebview2Setup.exe"
+        File "/oname=$INSTDIR\.setup\MicrosoftEdgeWebview2Setup.exe" "${WEBVIEW2BOOTSTRAPPERPATH}"
         DetailPrint "$(installingWebview2)"
-        StrCpy $6 "$TEMP\MicrosoftEdgeWebview2Setup.exe"
+        StrCpy $6 "$INSTDIR\.setup\MicrosoftEdgeWebview2Setup.exe"
         Goto install_webview2
       !endif
 
       !if "${INSTALLWEBVIEW2MODE}" == "offlineInstaller"
-        Delete "$TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe"
-        File "/oname=$TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"
+        CreateDirectory "$INSTDIR\.setup" ; MoonSage（Z9c 审查低 2）：不放用户可写的 %TEMP%
+        Delete "$INSTDIR\.setup\MicrosoftEdgeWebView2RuntimeInstaller.exe"
+        File "/oname=$INSTDIR\.setup\MicrosoftEdgeWebView2RuntimeInstaller.exe" "${WEBVIEW2INSTALLERPATH}"
         DetailPrint "$(installingWebview2)"
-        StrCpy $6 "$TEMP\MicrosoftEdgeWebView2RuntimeInstaller.exe"
+        StrCpy $6 "$INSTDIR\.setup\MicrosoftEdgeWebView2RuntimeInstaller.exe"
         Goto install_webview2
       !endif
 
@@ -858,7 +728,9 @@ Section WebView2
       install_webview2:
         DetailPrint "$(installingWebview2)"
         ; $6 holds the path to the webview2 installer
-        ExecWait "$6 ${WEBVIEW2INSTALLERARGS} /install" $1
+        ExecWait '"$6" ${WEBVIEW2INSTALLERARGS} /install' $1
+        Delete "$6"
+        RMDir "$INSTDIR\.setup"
         ${If} $1 = 0
           DetailPrint "$(webview2InstallSuccess)"
         ${Else}
@@ -905,10 +777,8 @@ Section Install
     !insertmacro NSIS_HOOK_PREINSTALL
   !endif
 
-  nsExec::Exec 'netsh int tcp res'
-
+  ; MoonSage（Z9c）：上游这里重置系统的 TCP 设置（netsh int tcp res），去掉：安装包不改系统的网络设置
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
-  !insertmacro CheckAllVergeProcesses
 
   ; Ensure startup folders exist
   CreateDirectory "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup"
@@ -919,35 +789,6 @@ Section Install
   CreateDirectory "$0"
   DetailPrint "Ensured user startup folder exists: $0"
 
-  ; Remove stale window-state files
-  DetailPrint "Removing window-state.json / .window-state.json"
-  Delete "$APPDATA\io.github.clash-verge-rev.clash-verge-rev\window-state.json"
-  Delete "$APPDATA\io.github.clash-verge-rev.clash-verge-rev\.window-state.json"
-
-  ; Clean legacy auto-launch registry entries
-  StrCpy $R1 "Software\Microsoft\Windows\CurrentVersion\Run"
-
-  SetRegView 64
-  ReadRegStr $R2 HKCU "$R1" "Clash Verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKCU "$R1" "Clash Verge"
-  ${EndIf}
-  ReadRegStr $R2 HKLM "$R1" "Clash Verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKLM "$R1" "Clash Verge"
-  ${EndIf}
-  ReadRegStr $R2 HKCU "$R1" "clash-verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKCU "$R1" "clash-verge"
-  ${EndIf}
-  ReadRegStr $R2 HKLM "$R1" "clash-verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKLM "$R1" "clash-verge"
-  ${EndIf}
-
-  ; Remove legacy executables
-  IfFileExists "$INSTDIR\Clash Verge.exe" 0 +2
-    Delete "$INSTDIR\Clash Verge.exe"
 
   !insertmacro SetContext
 
@@ -967,25 +808,6 @@ Section Install
     File /a "/oname={{this}}" "{{no-escape @key}}"
   {{/each}}
 
-  ; Publish the bundled cores into the service's approved directory before the service starts.
-  ; The service only executes administrator-approved copies, and the build-time digests
-  ; (core-hashes.nsh, generated by scripts/prebuild.mjs, included via installerHooks) attest
-  ; exactly the bytes this installer unpacked: a core swapped on disk is refused, not published.
-  ; Not fatal on failure; a later elevated service install can stage the cores again.
-  !ifdef MIHOMO_SHA256
-    DetailPrint "Staging verge-mihomo for ${PRODUCTNAME} Service..."
-    nsExec::ExecToLog '"$INSTDIR\resources\clash-verge-service-install.exe" --install-core "$INSTDIR\verge-mihomo.exe" --sha256 "${MIHOMO_SHA256}"'
-    Pop $0
-    ${IfThen} $0 != 0 ${|} DetailPrint "Staging verge-mihomo returned $0" ${|}
-  !endif
-  !ifdef MIHOMO_ALPHA_SHA256
-    DetailPrint "Staging verge-mihomo-alpha for ${PRODUCTNAME} Service..."
-    nsExec::ExecToLog '"$INSTDIR\resources\clash-verge-service-install.exe" --install-core "$INSTDIR\verge-mihomo-alpha.exe" --sha256 "${MIHOMO_ALPHA_SHA256}"'
-    Pop $0
-    ${IfThen} $0 != 0 ${|} DetailPrint "Staging verge-mihomo-alpha returned $0" ${|}
-  !endif
-
-  !insertmacro StartVergeService
 
   ; Create file associations
   {{#each file_associations as |association| ~}}
@@ -1044,6 +866,30 @@ Section Install
     WriteRegStr SHCTX "${UNINSTKEY}" "URLUpdateInfo" "${HOMEPAGE}"
     WriteRegStr SHCTX "${UNINSTKEY}" "HelpLink" "${HOMEPAGE}"
   !endif
+
+  ; MoonSage（Z9c C1、C4）：这一次 UAC 里装好 moonsaged 的程序和特权服务（服务注册、WFP 规则等向导里 import、enroll）。
+  ; 放在写完卸载程序、卸载项以后：中途停下的，「应用和功能」里照样卸得掉（Z9c WG10 上机撞到：原来停下以后没有卸载项）。
+  ; 每一步看退出码，不成就停、说清是哪一步怎么办（上游这里不看退出码：特权服务拒装被抢建的目录时，安装照样「成功」）。
+  DetailPrint "放 MoonSage 内网服务的程序（moonsage install）..."
+  nsExec::ExecToLog '"$INSTDIR\resources\moonsage\moonsage.exe" install --pkg-dir "$INSTDIR\resources\moonsage"'
+  Pop $0
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONSTOP "放 MoonSage 内网服务的程序没成（退出码 $0），安装停在这里。$\r$\n看「显示细节」里的原因；多半是 C:\ProgramData\MoonSage 或 C:\Program Files\MoonSage\service 被别的账户建过：确认里面没有要留的，以管理员删掉再装（先在「应用和功能」里把装了一半的 MoonSage 卸掉）。" /SD IDOK
+    Abort "moonsage install 没成（退出码 $0）"
+  ${EndIf}
+
+  ; 特权服务（管 mihomo 内核）：注册服务、把内核放进它只给 SYSTEM、管理员改的 cores 目录。内核的 sha256 在构建时算好
+  ; （core-hashes.nsh，scripts/prebuild.mjs 出），核的是这个安装包解出来的那一份
+  !ifndef MIHOMO_SHA256
+    !error "没有 core-hashes.nsh 里的 MIHOMO_SHA256：先在 Windows 上跑 pnpm prebuild"
+  !endif
+  DetailPrint "装 MoonSage 特权服务和内核（moonsage-service-install）..."
+  nsExec::ExecToLog '"$INSTDIR\resources\moonsage-service-install.exe" --install-service --install-core "$INSTDIR\verge-mihomo.exe" --sha256 "${MIHOMO_SHA256}"'
+  Pop $0
+  ${If} $0 != 0
+    MessageBox MB_OK|MB_ICONSTOP "装 MoonSage 特权服务没成（退出码 $0），安装停在这里。$\r$\n看「显示细节」里的原因；多半是 C:\ProgramData\moonsage-service 被别的账户建过：确认里面没有要留的，以管理员删掉再装（先在「应用和功能」里把装了一半的 MoonSage 卸掉）。" /SD IDOK
+    Abort "moonsage-service-install 没成（退出码 $0）"
+  ${EndIf}
 
   ; Create start menu shortcut
   !insertmacro MUI_STARTMENU_WRITE_BEGIN Application
@@ -1107,39 +953,47 @@ Section Uninstall
   !endif
 
   !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
-  !insertmacro CheckAllVergeProcesses
-  !insertmacro RemoveVergeService
 
-  ; Remove cached window state files
-  DetailPrint "Removing window-state.json / .window-state.json"
-  SetShellVarContext current
-  Delete "$APPDATA\io.github.clash-verge-rev.clash-verge-rev\window-state.json"
-  Delete "$APPDATA\io.github.clash-verge-rev.clash-verge-rev\.window-state.json"
+  ; MoonSage（Z9c C3、D7）：先卸 moonsaged（停服务、撤 WFP 和 hosts 那一段、删服务、配置、程序），再卸特权服务，最后删 App 的
+  ; 文件。升级（/UPDATE）时都不卸：新版装的时候换程序、重起服务，登记和配置留着。不成就停，App 先不卸，好再卸一次。
+  ${If} $UpdateMode <> 1
+    IfFileExists "$PROGRAMFILES64\MoonSage\service\moonsage.exe" 0 moonsage_uninstalled
+      DetailPrint "卸 MoonSage 内网服务（moonsage uninstall）..."
+      nsExec::ExecToLog '"$PROGRAMFILES64\MoonSage\service\moonsage.exe" uninstall --yes'
+      Pop $0
+      ${If} $0 != 0
+        MessageBox MB_OK|MB_ICONSTOP "卸 MoonSage 内网服务没成（退出码 $0），App 先不卸。$\r$\n看「显示细节」里的原因，处理完再卸一次；还不行在管理员终端里跑 moonsage uninstall --force。" /SD IDOK
+        Abort "moonsage uninstall 没成（退出码 $0）"
+      ${EndIf}
+    moonsage_uninstalled:
 
-  ; Clean legacy auto-launch registry entries
-  StrCpy $R1 "Software\Microsoft\Windows\CurrentVersion\Run"
+    IfFileExists "$INSTDIR\resources\moonsage-service-uninstall.exe" 0 service_uninstalled
+    ; 特权服务没注册（装到它那步就停了，比如它的目录被别人抢建过）：不跑它的卸载程序（它会拒），也不删那个目录（那是别人建的）
+    SimpleSC::ExistsService "moonsage_service"
+    Pop $0
+    StrCmp $0 0 0 service_uninstalled
+      DetailPrint "卸 MoonSage 特权服务（moonsage-service-uninstall）..."
+      nsExec::ExecToLog '"$INSTDIR\resources\moonsage-service-uninstall.exe"'
+      Pop $0
+      ${If} $0 != 0
+        MessageBox MB_OK|MB_ICONSTOP "卸 MoonSage 特权服务没成（退出码 $0），App 先不卸。$\r$\n看「显示细节」里的原因，处理完再卸一次。" /SD IDOK
+        Abort "moonsage-service-uninstall 没成（退出码 $0）"
+      ${EndIf}
+      ; 它不删自己的数据目录（日志、锁文件、空目录）：卸载要一字不差（WA-5），这里删。这个目录是装的时候建、设成只有
+      ; SYSTEM、管理员改得了的（别人抢建过就装不上、也就没有这个卸载程序，Z9c C4），里面没有别人放的链接
+      SetShellVarContext all
+      RMDir /r "$APPDATA\moonsage-service"
+      !insertmacro SetContext
+    service_uninstalled:
 
-  SetRegView 64
-  ReadRegStr $R2 HKCU "$R1" "Clash Verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKCU "$R1" "Clash Verge"
-  ${EndIf}
-  ReadRegStr $R2 HKLM "$R1" "Clash Verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKLM "$R1" "Clash Verge"
-  ${EndIf}
-  ReadRegStr $R2 HKCU "$R1" "clash-verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKCU "$R1" "clash-verge"
-  ${EndIf}
-  ReadRegStr $R2 HKLM "$R1" "clash-verge"
-  ${If} $R2 != ""
-    DeleteRegValue HKLM "$R1" "clash-verge"
+    ; App 开机自启的计划任务（我们自己的名字，Z9c C7）：没有就算了
+    ; 全路径（Z9c 审查低 2）：卸载程序从 %TEMP%\~nsu*.tmp 跑，裸名会先找程序自己所在的目录
+    nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Delete /TN "MoonSage" /F'
+    Pop $0
+    nsExec::ExecToLog '"$SYSDIR\schtasks.exe" /Delete /TN "MoonSage (Admin)" /F'
+    Pop $0
   ${EndIf}
 
-  ; Remove legacy executables
-  IfFileExists "$INSTDIR\Clash Verge.exe" 0 +2
-    Delete "$INSTDIR\Clash Verge.exe"
 
   !insertmacro SetContext
 
@@ -1159,7 +1013,6 @@ Section Uninstall
 
   ; A failed core upgrade leaves the displaced binary behind; it is never user data.
   Delete "$INSTDIR\verge-mihomo.old"
-  Delete "$INSTDIR\verge-mihomo-alpha.old"
 
   ; Delete app associations
   {{#each file_associations as |association| ~}}
@@ -1183,6 +1036,8 @@ Section Uninstall
   {{#each resources_ancestors}}
   RMDir /REBOOTOK "$INSTDIR\\{{this}}"
   {{/each}}
+  ; MoonSage（Z9c 第二轮审查低 4）：装的时候中途被杀、引导程序占着没删掉的 .setup 也清掉，不然安装目录删不掉
+  RMDir /r "$INSTDIR\.setup"
   RMDir "$INSTDIR"
 
   ; Remove shortcuts if not updating
@@ -1213,68 +1068,13 @@ Section Uninstall
       Delete "$DESKTOP\${PRODUCTNAME}.lnk"
     ${EndIf}
 
-    ; Remove legacy public desktop shortcuts
-    Delete "C:\Users\Public\Desktop\Clash Verge.lnk"
-    Delete "C:\Users\Public\Desktop\clash-verge.lnk"
-
-    ; Remove legacy shortcuts from all user desktops
-    DetailPrint "Removing ${PRODUCTNAME} shortcuts from all user desktops..."
-    SetRegView 64
-    StrCpy $R1 0
-    LegacyUserLoop:
-      EnumRegKey $R2 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList" $R1
-      ${If} $R2 == ""
-        Goto LegacyUserDone
-      ${EndIf}
-      ReadRegStr $R3 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$R2" "ProfileImagePath"
-      ${If} $R3 != ""
-        StrCpy $R4 "$R3\Desktop"
-        Delete "$R4\Clash Verge.lnk"
-        Delete "$R4\clash-verge.lnk"
-      ${EndIf}
-      IntOp $R1 $R1 + 1
-      Goto LegacyUserLoop
-    LegacyUserDone:
-    !insertmacro SetContext
-
-    ; Remove legacy start menu folders
-    SetShellVarContext current
-    RMDir /r /REBOOTOK "$SMPROGRAMS\Clash Verge"
-    RMDir /r /REBOOTOK "$SMPROGRAMS\clash-verge"
-    !insertmacro SetContext
-    RMDir /r /REBOOTOK "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Clash Verge"
-    RMDir /r /REBOOTOK "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\clash-verge"
-
-    ; Clean legacy registry keys
-    SetRegView 64
-    DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\Clash Verge.exe"
-    DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\clash-verge.exe"
-    DeleteRegKey HKLM "Software\Clash Verge Rev"
-    DeleteRegKey HKLM "Software\Clash Verge"
-    DeleteRegKey HKCU "Software\Clash Verge Rev"
-    DeleteRegKey HKCU "Software\Clash Verge"
-    DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ClashVerge"
-    DeleteRegKey HKCU "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Clash Verge"
-
-    StrCpy $R1 0
-    LegacyUninstallLoop:
-      EnumRegKey $R2 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall" $R1
-      ${If} $R2 == ""
-        Goto LegacyUninstallDone
-      ${EndIf}
-      ReadRegStr $R3 HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$R2" "DisplayName"
-      ${If} $R3 != ""
-        StrCmp $R3 "Clash Verge" 0 +3
-        StrCmp $R3 "clash-verge" 0 +2
-        DeleteRegKey HKLM "SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\$R2"
-      ${EndIf}
-      IntOp $R1 $R1 + 1
-      Goto LegacyUninstallLoop
-    LegacyUninstallDone:
-    !insertmacro SetContext
+    ; MoonSage（Z9c W6）：上游在这里删 Clash Verge 的快捷方式、开始菜单、App Paths、注册表和卸载项，全去掉
   ${EndIf}
 
   ; Remove registry information for add/remove programs
+  ; MoonSage（Z9c 审查低 8）：升级（/UPDATE）时不删卸载项，交给新版覆盖写：新版写卸载项之前失败的话，「应用和功能」里还卸得掉
+  ; （升级走 _?=，正在跑的 uninstall.exe 删不掉自己，也还在）
+  ${If} $UpdateMode <> 1
   !if "${INSTALLMODE}" == "both"
     DeleteRegKey SHCTX "${UNINSTKEY}"
   !else if "${INSTALLMODE}" == "perMachine"
@@ -1282,6 +1082,7 @@ Section Uninstall
   !else
     DeleteRegKey HKCU "${UNINSTKEY}"
   !endif
+  ${EndIf}
 
   ; Removes the Autostart entry for ${PRODUCTNAME} from the HKCU Run key if it exists.
   ; This ensures the program does not launch automatically after uninstallation if it exists.
@@ -1291,19 +1092,19 @@ Section Uninstall
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
+  ; MoonSage（Z9c 审查低 1）：安装位置（perMachine 时是 64 位视图的 HKLM\SOFTWARE\MoonSage，上机核过）、安装语言的键不分勾没勾「删数据」都撤；升级时留着
+  ${If} $UpdateMode <> 1
+    DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
+    DeleteRegKey /ifempty SHCTX "${MANUKEY}"
+    DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"
+    DeleteRegKey /ifempty HKCU "${MANUPRODUCTKEY}"
+    DeleteRegKey /ifempty HKCU "${MANUKEY}"
+  ${EndIf}
+
   ; Delete app data if the checkbox is selected
   ; and if not updating
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
-    ; Clear the install location $INSTDIR from registry
-    DeleteRegKey SHCTX "${MANUPRODUCTKEY}"
-    DeleteRegKey /ifempty SHCTX "${MANUKEY}"
-
-    ; Clear the install language from registry
-    DeleteRegValue HKCU "${MANUPRODUCTKEY}" "Installer Language"
-    DeleteRegKey /ifempty HKCU "${MANUPRODUCTKEY}"
-    DeleteRegKey /ifempty HKCU "${MANUKEY}"
-
     SetShellVarContext current
     RmDir /r "$APPDATA\${BUNDLEID}"
     RmDir /r "$LOCALAPPDATA\${BUNDLEID}"

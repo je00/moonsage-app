@@ -18,6 +18,9 @@ pub async fn get_verge_config() -> CmdResult<SharedDraft<IVerge>> {
 #[tauri::command]
 #[specta::specta]
 pub async fn patch_verge_config(payload: IVerge) -> CmdResult {
+    if payload.enable_tun_mode == Some(false) {
+        super::moonsage_locked(crate::moonsage::autocfg::Action::TurnOffTun)?; // MoonSage
+    }
     let operation = system_proxy_operation(&payload);
     let result = match operation {
         Some(operation) => notification::asking_for(operation, Box::pin(feat::patch_verge(&payload, false))).await,

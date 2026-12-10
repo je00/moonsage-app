@@ -13,8 +13,6 @@ use anyhow::{Context as _, bail};
 use sha2::{Digest as _, Sha256};
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use shared::run_command;
-#[cfg(all(target_os = "macos", not(feature = "development-channel")))]
-use shared::uninstall_old_service;
 use shared::{enter_repair_gate, run_maintenance_if_requested};
 use std::fs::{File, OpenOptions};
 use std::io::Read as _;
@@ -24,11 +22,11 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 fn bundled_service_binary() -> Result<PathBuf, Error> {
-    let source = std::env::current_exe()?.with_file_name(if cfg!(windows) {
-        "clash-verge-service.exe"
-    } else {
-        "clash-verge-service"
-    });
+    let source = std::env::current_exe()?.with_file_name(format!(
+        "{}{}",
+        clash_verge_service_ipc::SERVICE_BINARY,
+        std::env::consts::EXE_SUFFIX
+    ));
     let metadata = std::fs::symlink_metadata(&source)
         .with_context(|| format!("failed to inspect bundled service binary {source:?}"))?;
     if !metadata.file_type().is_file() {
@@ -120,7 +118,9 @@ fn stage_binary(source: &Path, target: &Path) -> Result<PathBuf, Error> {
 }
 
 /// Allowlist for auto-staging; excludes other executables shipped beside the installer.
-const BUNDLED_CORE_NAMES: [&str; 2] = ["verge-mihomo", "verge-mihomo-alpha"];
+// MoonSage（92）：照 CORE_STEMS（Linux 上是 moonsage-mihomo：同机装着 Clash Verge 的 deb 时，安装器旁边的 /usr/bin/verge-mihomo
+// 是它的内核，不能自动带进我们的 cores）
+const BUNDLED_CORE_NAMES: [&str; 2] = clash_verge_service_ipc::CORE_STEMS;
 
 fn core_file_name(stem: &str) -> String {
     if cfg!(windows) {
@@ -763,7 +763,7 @@ fn main() -> Result<(), Error> {
 
     std::fs::create_dir_all(&macos_path).map_err(|e| anyhow::anyhow!("Failed to create bundle directories: {}", e))?;
 
-    let target_binary_path = macos_path.join("clash-verge-service");
+    let target_binary_path = macos_path.join(clash_verge_service_ipc::SERVICE_BINARY);
     let staged = stage_binary(&service_binary_path, &target_binary_path)?;
 
     let info_plist_path = contents_path.join("Info.plist");
@@ -819,8 +819,7 @@ fn main() -> Result<(), Error> {
         debug,
     )?;
     wait_for_service_ready()?;
-    #[cfg(not(feature = "development-channel"))]
-    let _ = uninstall_old_service();
+    // MoonSage：上游这里还会卸掉 Clash Verge 老版的 helper（io.github.clashverge.helper）；那是 Clash Verge 的东西，我们不碰
 
     Ok(())
 }
@@ -843,7 +842,7 @@ fn main() -> Result<(), Error> {
     let debug = options.debug;
     let source = bundled_service_binary()?;
     let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
-    let target = install_dir.join("clash-verge-service");
+    let target = install_dir.join(clash_verge_service_ipc::SERVICE_BINARY);
     let staged = stage_binary(&source, &target)?;
     let unit_name = format!("{}.service", clash_verge_service_ipc::SERVICE_SLUG);
     let unit_path = PathBuf::from("/etc/systemd/system").join(&unit_name);
@@ -908,7 +907,7 @@ fn main() -> anyhow::Result<()> {
     }
     let source = bundled_service_binary()?;
     let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
-    let target = install_dir.join("clash-verge-service.exe");
+    let target = install_dir.join(format!("{}.exe", clash_verge_service_ipc::SERVICE_BINARY));
     let staged = stage_binary(&source, &target)?;
 
     let manager_access = ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE;
@@ -1002,7 +1001,10 @@ fn main() -> anyhow::Result<()> {
     let start_access = ServiceAccess::CHANGE_CONFIG | ServiceAccess::START;
     let service = service_manager.create_service(&service_info, start_access)?;
 
-    service.set_description("Clash Verge Service helps to launch Clash Core")?;
+    service.set_description(format!(
+        "{} launches the MoonSage proxy core",
+        clash_verge_service_ipc::SERVICE_DISPLAY_NAME
+    ))?;
     configure_windows_service_recovery(&service)?;
     service.start(&Vec::<&OsStr>::new())?;
     wait_for_service_ready()?;

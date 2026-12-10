@@ -3,7 +3,8 @@ use std::borrow::Cow;
 use std::sync::LazyLock;
 
 const DEFAULT_LANGUAGE: &str = "zh";
-i18n!("locales", fallback = "zh");
+// MoonSage: languages with missing MoonSage keys fall back to English.
+i18n!("locales", fallback = "en");
 
 static SUPPORTED_LOCALES: LazyLock<Vec<Cow<'static, str>>> = LazyLock::new(|| rust_i18n::available_locales!());
 

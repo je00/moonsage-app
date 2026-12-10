@@ -26,6 +26,7 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
     appLogMaxCount: 12,
     autoCloseConnection: true,
     autoCheckUpdate: true,
+    updateMirror: '',
     enableBuiltinEnhanced: true,
     proxyLayoutColumn: 6,
     enableAutoDelayDetection: false,
@@ -44,6 +45,7 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
         appLogMaxCount: verge?.app_log_max_count ?? 8,
         autoCloseConnection: verge?.auto_close_connection ?? true,
         autoCheckUpdate: verge?.auto_check_update ?? true,
+        updateMirror: verge?.update_mirror ?? '',
         enableBuiltinEnhanced: verge?.enable_builtin_enhanced ?? true,
         proxyLayoutColumn: verge?.proxy_layout_column || 6,
         enableAutoDelayDetection: verge?.enable_auto_delay_detection ?? false,
@@ -58,6 +60,12 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
   }))
 
   const onSave = useLockFn(async () => {
+    // MoonSage（oss-ci-release-signing）：更新镜像只认 https 基地址，后端取清单时再核一遍
+    const updateMirror = values.updateMirror.trim()
+    if (updateMirror && !/^https:\/\/[^\s?#@]+$/.test(updateMirror)) {
+      showNotice.error('moonsage.update.mirrorInvalid')
+      return
+    }
     try {
       await patchVerge({
         app_log_level: values.appLogLevel,
@@ -65,6 +73,7 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
         app_log_max_count: values.appLogMaxCount,
         auto_close_connection: values.autoCloseConnection,
         auto_check_update: values.autoCheckUpdate,
+        update_mirror: updateMirror,
         enable_builtin_enhanced: values.enableBuiltinEnhanced,
         proxy_layout_column: values.proxyLayoutColumn,
         enable_auto_delay_detection: values.enableAutoDelayDetection,
@@ -207,6 +216,30 @@ export const MiscViewer = forwardRef<DialogRef>((props, ref) => {
             checked={values.autoCheckUpdate}
             onChange={(_, c) =>
               setValues((v) => ({ ...v, autoCheckUpdate: c }))
+            }
+          />
+        </ListItem>
+
+        <ListItem sx={{ padding: '5px 2px' }}>
+          <ListItemText
+            primary={t('moonsage.update.mirror')}
+            sx={{ maxWidth: 'fit-content' }}
+          />
+          <TooltipIcon
+            title={t('moonsage.update.mirrorTip')}
+            sx={{ opacity: '0.7' }}
+          />
+          <TextField
+            autoComplete="off"
+            size="small"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck="false"
+            sx={{ width: 250, marginLeft: 'auto' }}
+            value={values.updateMirror}
+            placeholder="https://"
+            onChange={(e) =>
+              setValues((v) => ({ ...v, updateMirror: e.target.value }))
             }
           />
         </ListItem>

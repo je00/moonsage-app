@@ -160,6 +160,7 @@ impl Timer {
                     && let Some(interval) = option.update_interval
                     && interval > 0
                     && let Some(uid) = item.uid.as_ref()
+                    && !crate::moonsage::refresh::is_managed(uid)
                     && let Some(updated) = item.updated
                     && cur_timestamp - (updated as i64) >= (interval as i64) * 60
                 {
@@ -205,13 +206,14 @@ impl Timer {
 
     async fn gen_map(&self) -> HashMap<String, TaskSchedule> {
         if let Some(items) = Config::profiles().await.data_arc().items.as_ref() {
-            return Self::gen_map_from_items(items);
+            let settings = crate::moonsage::settings::get();
+            return Self::gen_map_from_items(items, settings.subscription_uid.as_deref());
         }
 
         HashMap::new()
     }
 
-    fn gen_map_from_items(items: &[PrfItem]) -> HashMap<String, TaskSchedule> {
+    fn gen_map_from_items(items: &[PrfItem], managed: Option<&str>) -> HashMap<String, TaskSchedule> {
         let now = chrono::Local::now().timestamp();
         let mut new_map = HashMap::new();
 
@@ -220,6 +222,7 @@ impl Timer {
                 && let (Some(interval), Some(uid)) = (option.update_interval, &item.uid)
                 && option.allow_auto_update.unwrap_or(true)
                 && interval > 0
+                && !crate::moonsage::refresh::is_ours(uid, managed)
             {
                 new_map.insert(uid.clone(), TaskSchedule::new(interval, item.updated, now));
             }
@@ -472,7 +475,7 @@ impl Timer {
 
         run_timer_profile_update_transition(
             || Self::emit_update_event(uid, true),
-            || feat::update_profile(uid, None, false),
+            || feat::update_profile(uid, None, false, None),
             |result| match result {
                 Ok(_) => {
                     logging!(debug, Type::Timer, "timer task completed for uid: {}", uid);
@@ -550,9 +553,10 @@ mod tests {
             remote_profile("missing-flag", None, Some(30)),
             remote_profile("zero-interval", Some(true), Some(0)),
             remote_profile("missing-interval", Some(true), None),
+            remote_profile("managed", Some(true), Some(30)),
         ];
 
-        let map = Timer::gen_map_from_items(&items);
+        let map = Timer::gen_map_from_items(&items, Some("managed"));
 
         assert_eq!(map.len(), 2);
         assert_eq!(map.get("enabled").map(|s| s.interval_minutes), Some(30));

@@ -93,6 +93,7 @@ const STARTUP_LANGUAGE_SECTIONS = [
   'rules',
   'connections',
   'logs',
+  'moonsage', // MoonSage 自己的文案，单放一份，不往上游的语言文件里加
 ] as const
 
 const localeModules = import.meta.glob<LocaleModule>('@/locales/*/*.json')

@@ -35,6 +35,8 @@ struct InstanceRecord {
 
 static SHUTDOWN_SENDER: OnceLock<Mutex<Option<oneshot::Sender<()>>>> = OnceLock::new();
 static EMBEDDED_PORT: OnceLock<u16> = OnceLock::new();
+// MoonSage（Z8j）：上次运行记在实例记录里的口（这次启动改写记录之前读到的），启动收尾认上次留下的 PAC 用
+static PREVIOUS_EMBEDDED_PORT: OnceLock<u16> = OnceLock::new();
 static INSTANCE_LOCK: OnceLock<std::fs::File> = OnceLock::new();
 const PAC_INITIAL_AVAILABLE: bool = false;
 static PAC_AVAILABLE: AtomicBool = AtomicBool::new(PAC_INITIAL_AVAILABLE);
@@ -84,6 +86,9 @@ pub async fn check_singleton() -> Result<SingletonDisposition> {
     }
 
     let preferred = read_instance_record(&record_path).ok().map(|record| record.port);
+    if let Some(port) = preferred {
+        let _ = PREVIOUS_EMBEDDED_PORT.set(port);
+    }
     let listener = bind_primary_listener(preferred)
         .await
         .context("failed to reserve embedded server port")?;
@@ -267,6 +272,11 @@ pub fn embedded_server_port() -> Result<u16> {
         .get()
         .copied()
         .context("embedded server port is not initialized")
+}
+
+/// MoonSage（Z8j）：上次运行的本机内嵌服务口（PAC 在它上面），这次启动改写实例记录之前读到的。
+pub fn previous_embedded_server_port() -> Option<u16> {
+    PREVIOUS_EMBEDDED_PORT.get().copied()
 }
 
 pub fn shutdown_embedded_server() {

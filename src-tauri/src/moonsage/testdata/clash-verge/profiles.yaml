@@ -1,0 +1,66 @@
+current: rSelfSub0001
+items:
+- uid: Merge
+  type: merge
+  name: 全局扩展覆写配置
+  file: Merge.yaml
+  updated: 1763000000
+- uid: Script
+  type: script
+  name: 全局扩展脚本
+  file: Script.js
+  updated: 1763000000
+- uid: mRemote00001
+  type: merge
+  name: Merge
+  file: mRemote00001.yaml
+  updated: 1763000000
+- uid: sRemote00001
+  type: script
+  name: Script
+  file: sRemote00001.js
+  updated: 1763000000
+- uid: lRules000001
+  type: rules
+  name: Rules
+  file: lRules000001.yaml
+  updated: 1763000000
+- uid: rSelfSub0001
+  type: remote
+  name: 本节点订阅（测试）
+  file: rSelfSub0001.yaml
+  url: https://door.example.com/0000000000000000000000000000000000000000000000000000000000000000/clash-test.yaml
+  updated: 1763000000
+  option:
+    with_proxy: false
+    self_proxy: false
+    update_interval: 1440
+- uid: rOther000001
+  type: remote
+  name: 机场（测试）
+  desc: 测试用的远程订阅
+  file: rOther000001.yaml
+  url: https://sub.example.net/api/v1/client/subscribe?token=TOKEN-X1
+  selected:
+  - name: 节点选择
+    now: 测试节点 B
+  extra:
+    upload: 1
+    download: 2
+    total: 100
+    expire: 1900000000
+  updated: 1763000000
+  some_future_field: 新版 Clash Verge 才有的键
+  option:
+    user_agent: clash-verge/v2.5.10
+    with_proxy: false
+    self_proxy: true
+    update_interval: 720
+    merge: mRemote00001
+    script: sRemote00001
+    rules: lRules000001
+- uid: lLocal000001
+  type: local
+  name: 本地配置（测试）
+  file: lLocal000001.yaml
+  updated: 1763000000

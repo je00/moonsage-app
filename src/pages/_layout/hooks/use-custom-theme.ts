@@ -7,7 +7,12 @@ import { Theme as TauriOsTheme } from '@tauri-apps/api/window'
 import { useEffect, useMemo } from 'react'
 
 import { useVerge } from '@/hooks/use-verge'
-import { defaultDarkTheme, defaultTheme } from '@/pages/_theme'
+import {
+  defaultDarkTheme,
+  defaultTheme,
+  surfaceTheme,
+  surfaceVars,
+} from '@/pages/_theme'
 import { useSetThemeMode, useThemeMode } from '@/services/states'
 
 const CSS_INJECTION_SCOPE_ROOT = '[data-css-injection-root]'
@@ -144,6 +149,7 @@ export const useCustomTheme = () => {
   const theme = useMemo(() => {
     const setting = theme_setting || {}
     const dt = mode === 'light' ? defaultTheme : defaultDarkTheme
+    const surface = surfaceTheme[mode === 'light' ? 'light' : 'dark']
     let muiTheme: MuiTheme
 
     try {
@@ -164,8 +170,8 @@ export const useCustomTheme = () => {
             secondary: setting.secondary_text || dt.secondary_text,
           },
           background: {
-            paper: dt.background_color,
-            default: dt.background_color,
+            paper: surface.card,
+            default: surface.canvas,
           },
         },
         shadows: Array(25).fill('none') as Shadows,
@@ -191,8 +197,8 @@ export const useCustomTheme = () => {
           success: { main: dt.success_color },
           text: { primary: dt.primary_text, secondary: dt.secondary_text },
           background: {
-            paper: dt.background_color,
-            default: dt.background_color,
+            paper: surface.card,
+            default: surface.canvas,
           },
         },
         typography: { fontFamily: dt.font_family },
@@ -201,13 +207,14 @@ export const useCustomTheme = () => {
 
     const rootEle = document.documentElement
     if (rootEle) {
-      const backgroundColor = mode === 'light' ? '#ECECEC' : dt.background_color
-      const selectColor = mode === 'light' ? '#f5f5f5' : '#3E3E3E'
+      const selectColor = mode === 'light' ? '#E5F1F6' : '#1F3746'
       const scrollColor = mode === 'light' ? '#90939980' : '#555555'
       const dividerColor =
         mode === 'light' ? 'rgba(0, 0, 0, 0.06)' : 'rgba(255, 255, 255, 0.06)'
       rootEle.style.setProperty('--divider-color', dividerColor)
-      rootEle.style.setProperty('--background-color', backgroundColor)
+      for (const [key, name] of Object.entries(surfaceVars)) {
+        rootEle.style.setProperty(name, surface[key as keyof typeof surface])
+      }
       rootEle.style.setProperty('--selection-color', selectColor)
       rootEle.style.setProperty('--scroller-color', scrollColor)
       rootEle.style.setProperty('--primary-main', muiTheme.palette.primary.main)
@@ -216,12 +223,8 @@ export const useCustomTheme = () => {
         alpha(muiTheme.palette.primary.main, 0.1),
       )
       rootEle.style.setProperty(
-        '--window-border-color',
-        mode === 'light' ? '#cccccc' : '#1E1E1E',
-      )
-      rootEle.style.setProperty(
         '--scrollbar-bg',
-        mode === 'light' ? '#f1f1f1' : '#2E303D',
+        mode === 'light' ? '#F1F7FA' : '#182C39',
       )
       rootEle.style.setProperty(
         '--scrollbar-thumb',
@@ -297,7 +300,7 @@ export const useCustomTheme = () => {
 
         /* 确保模态框和对话框也使用暗色主题 */
         .MuiDialog-paper {
-          background-color: ${mode === 'light' ? '#ffffff' : '#2E303D'} !important;
+          background-color: var(${surfaceVars.card}) !important;
         }
 
         /* 移除可能的白色点或线条 */

@@ -1,0 +1,34 @@
+{
+  "说明": "App 随包带的 moonsaged：钉 moonsage 仓库的一个客户端发布（client_tag），五个平台各一个包。sha256 是包的，sums_sha256 是包内 SHA256SUMS 的。换版本跑 scripts/moonsage-bump-client.mjs <标签>，单独一个提交。client_tag 为空表示还没有公开发布：发布流水线会停，本地构建照 sums_sha256 用自己打的包。",
+  "client_tag": "v0.7.0-rc.2",
+  "darwin-arm64": {
+    "version": "0.7.0-rc.2",
+    "file_name": "moonsage-macos-arm64-0.7.0-rc.2.tar.gz",
+    "sha256": "7da7a58ac95b76f36df7dc473625f079a8f947cc5f5f08d076884911ea188e81",
+    "sums_sha256": "b22f8d52568e02326f54d64b9013c9b6ebc1cf5d806ed1c6e222f8ee3ce0e7b7"
+  },
+  "darwin-amd64": {
+    "version": "0.7.0-rc.2",
+    "file_name": "moonsage-macos-amd64-0.7.0-rc.2.tar.gz",
+    "sha256": "a738c06c4871850a8bb9aed158be368f3f7890e72165638f7a93cb2b1cf03013",
+    "sums_sha256": "e2a5d7f112addd17b84b687fcd9012d0fef3a4a780ea1ecfffbb51a158ecbda0"
+  },
+  "linux-amd64": {
+    "version": "0.7.0-rc.2",
+    "file_name": "moonsage-linux-amd64-0.7.0-rc.2.tar.gz",
+    "sha256": "58cc16c36cf053a73bd59e9f2454985bf8f165ddf343d8ed414b1b4963bf70b3",
+    "sums_sha256": "a2fc3fcc75fa3c8fd9f6e195a472d21e9bdcb2624db8f315ff9fb530380e7ea2"
+  },
+  "linux-arm64": {
+    "version": "0.7.0-rc.2",
+    "file_name": "moonsage-linux-arm64-0.7.0-rc.2.tar.gz",
+    "sha256": "f53ffbbe094774a7a6784d00092014ff262d4c757dad1dc84da89ca9580650a0",
+    "sums_sha256": "dfe50f7c802fa2a6c125bb4284fdc3ef9ada52b5cef0286ddfa01e9454753c34"
+  },
+  "windows-amd64": {
+    "version": "0.7.0-rc.2",
+    "file_name": "moonsage-windows-amd64-0.7.0-rc.2.zip",
+    "sha256": "bb5c8e87e3e8979cb572fcd9aab1cd584e3f8ce6429a694b2c5cc26d507d7a6d",
+    "sums_sha256": "88eeefaa32489cbeff01d2645b30aab9e91150c9be1348181e4217df2459859d"
+  }
+}

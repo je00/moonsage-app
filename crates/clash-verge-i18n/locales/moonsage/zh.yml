@@ -1,0 +1,204 @@
+# MoonSage 新加，2026-11（Z8j）。App 后端（Rust）的 MoonSage 文案；rust-i18n 递归读 locales/、按文件名认语言（这份是 zh），
+# 并进上游的 zh.yml，不改上游的文件；放子目录是让上游的 pnpm i18n:check 不把它当成一种语言。前端的文案在 src/locales/*/moonsage.json。别的语言照 fallback 用英文。
+moonsage:
+  listSep: 、
+  leftover:
+    notify:
+      title: MoonSage
+      both: 上次退出没把系统代理和 DNS 改回去，不修可能上不了网。打开 MoonSage 点「修复」。
+      proxy: 上次退出没把系统代理改回去，不修可能上不了网。打开 MoonSage 点「修复」。
+      dns: 上次退出没把 DNS 改回去，不修可能上不了网。打开 MoonSage 点「修复」。
+    win:
+      restored: 上次 MoonSage 没正常退出，系统代理还指着它（外网会断）：已经改回了
+      notRestored: 上次 MoonSage 没正常退出，系统代理还指着它、没改回：到 Windows 设置 → 网络和 Internet → 代理里关掉「使用代理服务器」
+  # Z8k：托盘「内网」一组和断网保护那几项、托盘提示里断网保护那一句（Z8k 方案）。{x} 是占位
+  tray:
+    intranet:
+      error: 内网：{message}
+      notYet: 内网：还没连上 moonsaged
+      linkDown: 内网：手动断开了
+      tunConflict: 别的 mihomo 的虚拟网卡 {names} 也开着（多半是 Clash Verge），两个会抢路由
+      enroll: 内网：还没登记
+      down: 内网：断开
+      ifaceBusy: 内网：断开（{why}）
+      switching: 内网：正在切换线路
+      tcp: 内网：已连接 · TCP 备用线路
+      udp: 内网：已连接 · UDP
+      udpEntry: 内网：已连接 · UDP {entry}
+    line:
+      title: 内网线路
+      auto: 自动
+      udp: 只用 UDP
+      tcp: 只用 TCP
+    ks:
+      noProxy: "断网保护仅用于开启代理时防漏"
+      proxyRemoved: "断网保护仍开着，可关闭恢复直连"
+      name: 断网保护
+      unreachable: 断网保护（连不上 moonsaged，不知道开没开）
+      enroll: 断网保护（登记以后才能开）
+      outdated: 断网保护（moonsaged 太旧，没有这一项，先升级）
+      pause: 临时直连 5 分钟
+      resumeAt: 临时直连中，{time} 自动恢复 · 点此现在恢复
+      resumeNoTime: 临时直连中 · 点此现在恢复
+      resumeIn: 临时直连中，还剩 {left}（{time} 自动恢复）· 点此现在恢复
+      resumeInNoTime: 临时直连中，还剩 {left} · 点此现在恢复
+      notify:
+        title: 断网保护
+        on: 开断网保护时报了错，开没开看托盘的勾：{error}
+        off: 关断网保护时报了错，关没关看托盘的勾：{error}
+        pause: 临时直连时报了错，看托盘那一项有没有变成「几点恢复」：{error}
+        resume: 恢复时报了错，开没开看托盘的勾：{error}
+        notRun: 命令没跑起来：{error}
+    tun:
+      conflict: Clash Verge（或别的 mihomo）的虚拟网卡 {names} 也开着，两个会抢路由：在 Clash Verge 里关掉虚拟网卡并退出它，再开 MoonSage 的
+    tip:
+      blocked: 断网保护：上网内核不在，外网已断（内网照通）
+      notLoaded: 断网保护：开着，但规则没加上
+      stuck: 断网保护：规则没撤掉，外网可能还断着
+      paused: 断网保护：临时直连中，{time} 自动恢复
+      pausedNoTime: 断网保护：临时直连中
+      countdown: 临时直连，还剩 {left}
+  # 后端报给界面的错和提示（2026-12，原来写死在 Rust 里的中文）。{x} 是占位
+  err:
+    raw: "{message}"
+    ctl:
+      notRunning: moonsaged 没装或没在跑
+      noPermissionWin: 请使用 Administrators 组的账户查看内网状态
+      noPermissionLinux: "看不到内网状态。请完成 MoonSage 设置，或用此机控制口的管理员组账户（{group}）。"
+      noPermission: 当前用户不在 admin 组，看不到内网状态
+      noReply: moonsaged 没回话
+      badReply: moonsaged 和 App 的版本对不上
+      outdated: MoonSage 服务版本太旧（{error}）：到设置 → MoonSage 升级
+      notService: 控制口另一头不是 MoonSage 服务（{why}），不连
+      win:
+        pipeOwner: 管道的属主不是 SYSTEM 或 Administrators
+        pipeOwnerUnreadable: 读不了管道的属主（{code}）
+        pipePid: 取不到管道另一头的进程号
+        scm: 连不上服务管理器
+        noService: 服务管理器里没有 {service}，或读不了
+        status: 查不了服务的状态
+        config: 查不了服务的配置
+        notRunning: 服务 {service} 没在跑
+        pidMismatch: 管道另一头是进程 {pipePid}，服务 {service} 是进程 {servicePid}
+        account: 服务 {service} 的账户是 {account}，不是 LocalSystem
+    device:
+      badAddress: 设备地址不对，或不在这一次取到的设备列表里
+    doctor:
+      unreadable: 诊断的输出看不懂：{line}
+    bundle:
+      missing: 这个 App 没带 MoonSage 服务（开发构建）
+    coreUpgrade: MoonSage 的内核跟着 App 一起升级，这里不单独升
+    random: 取不到随机数：{error}
+    settingsNoDir: 设置文件没有目录
+  autocfg:
+    subscriptionWithdrawn: "服务端不再给这台设备发代理。本机订阅「{name}」不会再更新，可以删掉。"
+    locked: 自动配置下锁住了，要改先到设置 → MoonSage 改成手动配置
+    err:
+      profileNotVerified: "需要先成功刷新并认证设备档案，才能更新本机订阅。"
+      switchBack: 换回本机订阅：{error}
+      writeTun: 写虚拟网卡参数
+      enableTun: 开虚拟网卡
+      download: 下本机订阅
+      noUid: 新订阅项没有 uid
+  bundle:
+    cliUntrusted: "命令行程序未安装在受保护的目录中。请用 App 随附的安装包重新安装。"
+    cliUpgrade: "命令行需要升级，请安装 App 随附的版本。"
+    windowsInstaller: Windows 上 MoonSage 服务跟着安装包装、升级：重新运行 MoonSage 的安装程序
+    translocated: macOS 把 MoonSage 挪到临时位置跑了（它还带着下载的隔离标记），这样装不了服务：先退出 MoonSage，在终端里跑 xattr -dr com.apple.quarantine /Applications/MoonSage.app 再打开
+    notInApplications: MoonSage 要放在「应用程序」里（/Applications/MoonSage.app）才能装服务：先退出 MoonSage，把它拖进「应用程序」再打开
+    checkFailed: 跑不了 {program} desktop-setup --check：{error}
+  devices:
+    openFailed:
+      rdp: 这台电脑上没有能打开远程桌面的程序：装上 Microsoft 的 Windows App 以后再点
+      vnc: 打不开屏幕共享：系统自带的「屏幕共享」用不了
+      browser: 打不开浏览器
+  enroll:
+    badLink: 订阅链接要是一行 https:// 开头的地址（面板节点卡片上那个）
+    tempDir: 建不了临时目录：{error}
+    tempFile: 写不了临时文件：{error}
+  exitFallback:
+    prompt: MoonSage 要把系统代理和 DNS 改回去
+    busy: 正在修复，等认证框点完
+    noServices: 读不到网络服务，稍后再试
+    authStart: 起不了认证：{error}
+    authFailed: 认证没跑成：{error}
+  guard:
+    missingNet: 排除里少了内网网段 {net}
+    missingVps: 排除里少了 VPS 地址 {address}
+    device: 网卡名 {name} 是内网在用的
+    useHosts: 关了 use-hosts：内网名字要靠它解析
+    fakeIpFilter: fake-ip-filter 里少了 {names}
+  linuxDesktop:
+    check:
+      unsupported: App 带的 moonsage 不认 desktop-setup（包坏了或太旧）：重装 MoonSage 的 deb（sudo apt install ./MoonSage_<版本>_amd64.deb）
+      exit: 核不了现在的样子（desktop-setup --check 退出码 {code}）
+      exitDetail: 核不了现在的样子（desktop-setup --check 退出码 {code}）：{detail}
+      signal: desktop-setup --check 被信号打断了
+      signalDetail: desktop-setup --check 被信号打断了：{detail}
+      missingKey: desktop-setup --check 的输出里没有 {key}
+      mismatch: desktop-setup --check 的退出码和要做的事对不上
+    stale:
+      service: 系统服务的程序和 MoonSage 包里的不一样（装了新的 deb）：点「完成设置」换上
+      core: 系统服务里的上网内核 {core} 和 MoonSage 包里的不一样：点「完成设置」换上
+      version: 系统服务的版本和 App 对不上：点「完成设置」重装
+    setup:
+      notInstalled: 这台还没装 MoonSage 服务：先在 MoonSage 的向导里登记，一次密码装好服务和上网内核
+      cancelled: 认证框上点了取消：系统服务没装
+  privileged:
+    check:
+      name: 设备名只能用字母、数字、点、下划线、连字符，字母或数字开头，最多 64 个字
+      front: "域名或公网 IPv4，可以带端口，如 203.0.113.5:8444。"
+      panel: "可选。填写面板的 HTTP(S) 地址，生成打开批准页的二维码。"
+      unixPath: 文件的路径里只能有字母、数字、空格和 _ . / + -：把文件挪到「下载」里再选
+      winPath: "文件要在本机磁盘上（C:\\… 这样的路径），不能是网络共享；路径里不能有引号、* ? < > |：把文件挪到「下载」里再选"
+      ksDomain: 例外的地址写域名（例 www.example.com）或 IPv4 地址：小写字母、数字、点、连字符，不要 https://、不要端口
+      mainConf: 选面板下载的 *-main.conf（旁边要有 *-backup1.conf）
+      digest: App 带的 moonsaged 摘要不对，这个包不能装（重新下载 MoonSage）
+      port: 端口写 1–65535
+    osascript: 起不了 osascript：{error}
+    startFailed: 起不了 {program}：{error}
+    signal: 被信号打断了，没跑完
+    exitCode: 没成（退出码 {code}）
+    desktopSetupLinuxOnly: desktop-setup 只在 Linux 上有
+    linux:
+      import: Linux 的 App 不收订阅链接（新设备走登记）。要导面板下载的旧配置，在终端里跑 sudo moonsage import
+      installBundle: Linux 上装、升级 MoonSage 服务走「完成设置」（desktop-setup），不走这条
+      notAuthorized: 没认证成功：密码不对，或者这个会话里没有认证代理（polkit）。可以在终端里跑：sudo {command}
+      noPackage: 没有 {program}：MoonSage 的 deb 没装好，重新装一遍
+      notInstalled: 没有 {program}：MoonSage 服务还没装，先在 App 里走一遍设置
+      noPkexec: 没有 {program}：装上 pkexec（sudo apt install pkexec）再试
+      uninstall: Linux 上 MoonSage 的系统服务跟着 deb 装卸：要拿掉就在终端里 sudo apt remove moonsage（断网保护开着时会先关）；只想停虚拟网卡，在设置里关掉它
+      coreFollowsDeb: Linux 上上网内核跟着 MoonSage 的 deb 升级：装新的 deb 后在 设置 → MoonSage →「MoonSage 服务」那一行点「完成设置」（{path} 没换）
+    win:
+      noReplyDone: "做完了，但看不到输出：多半是用别的管理员账户提的权（回话只给提权的那个账户读），或者数据目录 %ProgramData%\\MoonSage 不可信、没写回话（doctor 会报）；要看输出在管理员终端里跑一遍"
+      exitNoReply: 没成（退出码 {code}）。看不到原因：多半是用别的管理员账户提的权（回话只给提权的那个账户读）；在管理员终端里跑一遍看原因
+      uacNotStarted: UAC 没起来 moonsage.exe
+      noExitCode: 读不到 moonsage.exe 的退出码
+      notInstalled: 没有 {program}：MoonSage 服务没装好，重新运行 MoonSage 的安装程序
+  migrate:
+    running: Clash Verge 还开着，两个会抢端口和虚拟网卡：先退出 Clash Verge（它设着开机自启的话，到它的设置里关掉）。它退了 MoonSage 自己接着起内核
+    runningImport: Clash Verge 还开着：先退出它再导入（导入要重载 MoonSage 的内核，它开着时重载不了，设置会写不进去）
+    noHome: 找不到家目录
+    read:
+      notFound: 没找到 Clash Verge 的订阅和设置（它没装过，或数据目录不在）
+      unreadable: "{path} 读不懂：{error}"
+      failed: 读不了 {path}：{error}
+    skip:
+      imported: 跳过「{what}」：上次导入过
+      self: 跳过「{what}」：就是本机订阅，自动配置管着
+      noFile: 跳过「{what}」：它的订阅文件不在
+      chainNoFile: 跳过「{what} 的 {kind}」：文件不在
+    plan:
+      profile: 订阅「{name}」
+      profileWith: 订阅「{name}」（带它的 {kinds}）
+      globals: 全局 Merge、Script（这边还是默认内容才写）
+      settings: 设置 {count} 项：外观、热键、测速、系统代理、端口、代理模式这些
+    result:
+      profileFailed: 订阅「{name}」没导进来（写不进订阅列表）
+      saveFailed: 订阅列表没存上：{error}
+      globalsFailed: 全局 Merge、Script 没写进去
+      unknownSetting: 设置 {key} 认不出，没导
+      clashFailed: 代理模式、端口没写进去：{error}
+      vergeFailed: 设置没写进去：{error}
+      autostartOff: 关掉了 Clash Verge 的开机自启（设置里能恢复）
+      autostartFailed: Clash Verge 的开机自启没关掉：{error}

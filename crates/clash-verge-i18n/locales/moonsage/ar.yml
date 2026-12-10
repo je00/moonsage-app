@@ -1,0 +1,10 @@
+# MoonSage 新加，2026-12.
+moonsage:
+  tray:
+    ks:
+      noProxy: "يتطلب مفتاح قطع الاتصال وكيلاً"
+      proxyRemoved: "مفتاح قطع الاتصال مفعّل. أوقفه للاتصال المباشر."
+  autocfg:
+    subscriptionWithdrawn: "أزال الخادم وكيل هذا الجهاز. سيتوقف تحديث «{name}» ويمكن حذفه."
+    err:
+      profileNotVerified: "حدّث ملف تعريف الجهاز وتحقق منه قبل تحديث هذا الاشتراك."

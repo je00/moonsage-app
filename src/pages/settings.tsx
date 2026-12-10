@@ -1,15 +1,15 @@
-import { GitHub, HelpOutlineRounded, Telegram } from '@mui/icons-material'
+import { HelpOutlineRounded } from '@mui/icons-material'
 import { Box, ButtonGroup, IconButton, Grid } from '@mui/material'
 import { useLockFn } from 'ahooks'
 import { useTranslation } from 'react-i18next'
 
 import { BasePage } from '@/components/base'
 import SettingClash from '@/components/setting/setting-clash'
+import SettingMoonsage from '@/components/setting/setting-moonsage'
 import SettingSystem from '@/components/setting/setting-system'
 import SettingVergeAdvanced from '@/components/setting/setting-verge-advanced'
 import SettingVergeBasic from '@/components/setting/setting-verge-basic'
 import { showNotice } from '@/services/notice-service'
-import { useThemeMode } from '@/services/states'
 import { openExternalUrl } from '@/utils/open-external-url'
 
 const SettingPage = () => {
@@ -19,24 +19,10 @@ const SettingPage = () => {
     showNotice.error(err)
   }
 
-  const toGithubRepo = useLockFn(() =>
-    openExternalUrl('https://github.com/clash-verge-rev/clash-verge-rev').catch(
-      onError,
-    ),
-  )
-
+  // MoonSage：上游的 Telegram 群、GitHub 仓库两个入口去掉（主线 11-17），使用文档那个指到 MoonSage 的说明
   const toGithubDoc = useLockFn(() =>
-    openExternalUrl('https://clash-verge-rev.github.io/index.html').catch(
-      onError,
-    ),
+    openExternalUrl('https://github.com/je00/moonsage#readme').catch(onError),
   )
-
-  const toTelegramChannel = useLockFn(() =>
-    openExternalUrl('https://t.me/clash_verge_re').catch(onError),
-  )
-
-  const mode = useThemeMode()
-  const isDark = mode === 'light' ? false : true
 
   return (
     <BasePage
@@ -54,33 +40,27 @@ const SettingPage = () => {
           >
             <HelpOutlineRounded fontSize="inherit" />
           </IconButton>
-          <IconButton
-            size="medium"
-            color="inherit"
-            title={t('settings.page.actions.telegram')}
-            onClick={toTelegramChannel}
-          >
-            <Telegram fontSize="inherit" />
-          </IconButton>
-
-          <IconButton
-            size="medium"
-            color="inherit"
-            title={t('settings.page.actions.github')}
-            onClick={toGithubRepo}
-          >
-            <GitHub fontSize="inherit" />
-          </IconButton>
         </ButtonGroup>
       }
     >
       <Grid container spacing={1.5} columns={{ xs: 6, sm: 6, md: 12 }}>
+        {/* MoonSage：最上面的「MoonSage」块（Z8d 方案第一节 8） */}
+        <Grid size={{ xs: 6, sm: 6, md: 12 }}>
+          <Box
+            sx={{
+              borderRadius: 2,
+              backgroundColor: 'var(--surface-card)',
+            }}
+          >
+            <SettingMoonsage />
+          </Box>
+        </Grid>
         <Grid size={6}>
           <Box
             sx={{
               borderRadius: 2,
               marginBottom: 1.5,
-              backgroundColor: isDark ? '#282a36' : '#ffffff',
+              backgroundColor: 'var(--surface-card)',
             }}
           >
             <SettingSystem onError={onError} />
@@ -88,7 +68,7 @@ const SettingPage = () => {
           <Box
             sx={{
               borderRadius: 2,
-              backgroundColor: isDark ? '#282a36' : '#ffffff',
+              backgroundColor: 'var(--surface-card)',
             }}
           >
             <SettingClash onError={onError} />
@@ -99,7 +79,7 @@ const SettingPage = () => {
             sx={{
               borderRadius: 2,
               marginBottom: 1.5,
-              backgroundColor: isDark ? '#282a36' : '#ffffff',
+              backgroundColor: 'var(--surface-card)',
             }}
           >
             <SettingVergeBasic onError={onError} />
@@ -107,7 +87,7 @@ const SettingPage = () => {
           <Box
             sx={{
               borderRadius: 2,
-              backgroundColor: isDark ? '#282a36' : '#ffffff',
+              backgroundColor: 'var(--surface-card)',
             }}
           >
             <SettingVergeAdvanced onError={onError} />

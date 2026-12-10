@@ -568,7 +568,8 @@ pub fn init_scheme() -> Result<()> {
 }
 #[cfg(target_os = "linux")]
 pub fn init_scheme() -> Result<()> {
-    const DESKTOP_FILE: &str = "clash-verge.desktop";
+    // MoonSage（92 E6）：deb 装的是 /usr/share/applications/MoonSage.desktop（Tauri 照产品名起），不抢 Clash Verge 的那份
+    const DESKTOP_FILE: &str = "MoonSage.desktop";
 
     for scheme in DEEP_LINK_SCHEMES {
         let handler = format!("x-scheme-handler/{scheme}");
@@ -593,8 +594,9 @@ pub const fn init_scheme() -> Result<()> {
     Ok(())
 }
 
+// MoonSage（92 E6）：Linux 上和 Clash Verge 并存，只认自己的 moonsage://（同 tauri.conf.json 的 deep-link），不抢 clash://
 #[cfg(target_os = "linux")]
-const DEEP_LINK_SCHEMES: &[&str] = &["clash", "clash-verge"];
+const DEEP_LINK_SCHEMES: &[&str] = &["moonsage"];
 
 pub async fn startup_script() -> Result<()> {
     let app_handle = handle::Handle::app_handle();

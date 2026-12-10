@@ -210,15 +210,9 @@ async fn backup_legacy_desired_states() {
             return;
         }
     };
+    // MoonSage：上游在 macOS 上还会挪走 Clash Verge 老版服务留在 /var/lib/clash-verge-service、
+    // /var/root/.local/state/clash-verge-service 下的状态文件；那是 Clash Verge 的东西，我们不碰
     let legacy_files = vec![paths.desired_state_path().to_path_buf()];
-    #[cfg(target_os = "macos")]
-    let legacy_files = legacy_files
-        .into_iter()
-        .chain([
-            std::path::PathBuf::from("/var/lib/clash-verge-service/desired-state.json"),
-            std::path::PathBuf::from("/var/root/.local/state/clash-verge-service/desired-state.json"),
-        ])
-        .collect::<Vec<_>>();
 
     for legacy in legacy_files {
         match backup_legacy_state_file(&legacy).await {

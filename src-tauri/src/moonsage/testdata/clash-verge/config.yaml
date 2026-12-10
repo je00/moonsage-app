@@ -1,0 +1,16 @@
+mixed-port: 7897
+socks-port: 7898
+port: 7899
+allow-lan: true
+mode: global
+log-level: warning
+ipv6: true
+unified-delay: true
+tcp-concurrent: true
+external-controller: 127.0.0.1:9097
+secret: SECRET-X1
+tun:
+  enable: true
+  stack: gvisor
+dns:
+  enable: true

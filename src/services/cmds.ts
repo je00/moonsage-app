@@ -15,6 +15,10 @@ import type {
   ProfileSelection,
   ProfilePatch,
   ProfileCreate,
+  Pin as MoonsagePin,
+  DevicesProbe,
+  OpenKind,
+  KsAllow,
 } from './bindings'
 
 export type {
@@ -28,6 +32,7 @@ export type {
   ListenerTransport,
   ListenerProbe,
   UnlockItem,
+  AppUpdate,
 } from './bindings'
 
 export async function copyClashEnv() {
@@ -283,12 +288,13 @@ export async function restartCore() {
   return commands.restartCore()
 }
 
-export async function upgradeClashCore(force = false) {
-  return commands.upgradeClashCore(force)
-}
-
 export async function restartApp() {
   return commands.restartApp()
+}
+
+// MoonSage（oss-ci-release-signing）：查更新走后端，和 installUpdate 用同一组地址（含设置里的更新镜像）
+export async function checkUpdate() {
+  return commands.checkUpdate()
 }
 
 export async function installUpdate(
@@ -501,3 +507,70 @@ export async function checkMediaUnlock(onComplete: Channel<UnlockItem>) {
 export async function checkMediaUnlockItem(name: string) {
   return commands.checkMediaUnlockItem(name)
 }
+
+// MoonSage：「内网」页（Z8c 方案）。和 moonsaged 说话在 Rust 的 crate::moonsage，这里只转手
+export const moonsageSnapshot = () => commands.moonsageSnapshot()
+// 92：Linux 上我们的虚拟网卡开着时看到的别的 mihomo 的虚拟网卡（别的平台一直是空）
+export const moonsageTunConflict = () => commands.moonsageTunConflict()
+export const moonsageLogs = (n: number, after = 0) =>
+  commands.moonsageLogs(n, after)
+export const moonsageSetPin = (pin: MoonsagePin) => commands.moonsageSetPin(pin)
+export const moonsageSetLink = (up: boolean) => commands.moonsageSetLink(up)
+export const moonsageDoctor = () => commands.moonsageDoctor()
+// MoonSage：自动配置（Z8d 方案）
+export const moonsageConfigView = () => commands.moonsageConfigView()
+export const moonsageSetAutoConfig = (on: boolean) =>
+  commands.moonsageSetAutoConfig(on)
+export const moonsageReminders = (
+  tun: Record<string, unknown> | null,
+  dns: Record<string, unknown> | null,
+) => commands.moonsageReminders(tun as never, dns as never)
+export const moonsageHomeAnswer = (yes: boolean) =>
+  commands.moonsageHomeAnswer(yes)
+
+// MoonSage：首次运行向导（Z8e 方案）
+export const moonsageEnrollView = () => commands.moonsageEnrollView()
+export const moonsageEnrollDefaults = () => commands.moonsageEnrollDefaults()
+export const moonsageEnrollStart = (
+  name: string,
+  front: string | null,
+  panel: string,
+) => commands.moonsageEnrollStart(name, front, panel)
+export const moonsageEnrollRenew = () => commands.moonsageEnrollRenew()
+export const moonsageEnrollCancel = () => commands.moonsageEnrollCancel()
+export const moonsageProfileImport = (file: string, enrollment: boolean) =>
+  commands.moonsageProfileImport(file, enrollment)
+export const moonsageImport = (mainConf: string, link: string) =>
+  commands.moonsageImport(mainConf, link)
+export const moonsageWizardDismiss = () => commands.moonsageWizardDismiss()
+export const moonsageWizardDismissed = () => commands.moonsageWizardDismissed()
+// Z8g：App 带的 moonsaged、从 Clash Verge 迁过来（Z8g 方案）
+export const moonsageBundleView = () => commands.moonsageBundleView()
+export const moonsageInstallBundle = () => commands.moonsageInstallBundle()
+export const moonsageUpgradePrompt = () => commands.moonsageUpgradePrompt()
+export const moonsageClashVergeOffer = () => commands.moonsageClashVergeOffer()
+export const moonsageClashVergeImport = (turnOffAutostart: boolean) =>
+  commands.moonsageClashVergeImport(turnOffAutostart)
+export const moonsageClashVergeAutostartRestore = () =>
+  commands.moonsageClashVergeAutostartRestore()
+// MoonSage：上次退出没改回的代理、DNS（Z8i 方案）
+export const moonsageLeftoverView = () => commands.moonsageLeftoverView()
+export const moonsageLeftoverFix = () => commands.moonsageLeftoverFix()
+export const moonsageLeftoverDismiss = () => commands.moonsageLeftoverDismiss()
+
+// MoonSage：「设备」页签（Z8f 方案）
+export const moonsageDevices = (probe: DevicesProbe, name = '') =>
+  commands.moonsageDevices(probe, name)
+export const moonsageDevicesStar = (name: string, on: boolean) =>
+  commands.moonsageDevicesStar(name, on)
+export const moonsageOpenDevice = (kind: OpenKind, address: string) =>
+  commands.moonsageOpenDevice(kind, address)
+// Z8h：断网保护（Z8h 方案）。现状随 moonsageSnapshot 来；这几条弹管理员认证跑 moonsage killswitch
+export const moonsageKillswitchSet = (on: boolean) =>
+  commands.moonsageKillswitchSet(on)
+export const moonsageKillswitchPause = () => commands.moonsageKillswitchPause()
+export const moonsageKillswitchAllow = (add: boolean, rule: KsAllow) =>
+  commands.moonsageKillswitchAllow(add, rule)
+/** 托盘要求在设置页弹「没装系统服务」确认框的待办，取一次就清（Z8k）。 */
+export const moonsageKillswitchTrayConfirm = () =>
+  commands.moonsageKillswitchTrayConfirm()

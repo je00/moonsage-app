@@ -1,141 +1,108 @@
 <h1 align="center">
-  <img src="./src-tauri/icons/icon.png" alt="Clash" width="128" />
+  <img src="./src-tauri/icons/icon.png" alt="MoonSage" width="128" />
   <br>
-  Continuation of <a href="https://github.com/zzzgydi/clash-verge">Clash Verge</a>
+  MoonSage Desktop
   <br>
 </h1>
 
 <h3 align="center">
-A Clash Meta GUI based on <a href="https://github.com/tauri-apps/tauri">Tauri</a>.
+  <a href="https://github.com/je00/moonsage">MoonSage</a> 自建内网与代理套件桌面端，基于 <a href="https://github.com/clash-verge-rev/clash-verge-rev">Clash Verge Rev</a> 派生。
 </h3>
 
-<p align="center">
-  Languages:
-  <a href="./docs/README_en.md">English</a> ·
-  <a href="./docs/README_es.md">Español</a> ·
-  <a href="./docs/README_fa.md">فارسی</a> ·
-  <a href="./docs/README_ja.md">日本語</a> ·
-  <a href="./docs/README_ko.md">한국어</a> ·
-  <a href="./docs/README_pt.md">Português</a> ·
-  <a href="./docs/README_ru.md">Русский</a> ·
-  <a href="./README.md">简体中文</a>
-</p>
+[简体中文](README.md) · [English](README.en.md) · [安装包下载](https://github.com/je00/moonsage-app/releases) · [服务端开源部署指南](https://github.com/je00/moonsage/blob/main/docs/deploy-guide.md)
 
-## Preview
+## 功能与特性
 
-| Dark                             | Light                             |
-| -------------------------------- | --------------------------------- |
-| ![预览](./docs/preview_dark.png) | ![预览](./docs/preview_light.png) |
+MoonSage Desktop 在 Clash Verge Rev 的基础上集成 MoonSage 内网管理体验，通过本机控制口与随包附带的守护进程 `moonsaged`（来自 [je00/moonsage](https://github.com/je00/moonsage) `client/`）通信：
 
-## Install
+- **AWG + P2P 低延时打洞直连**：在「内网」页与首页「内网」卡查看隧道线路（UDP / TCP 自动切换）与设备列表；两台已配对设备条件允许时自动建立 **AWG P2P 低延时打洞直连**，无法直连时自动回退经服务端转发。
+- **三层渐进部署**：
+  1. **纯内网模式**（无域名裸 VPS 即可使用）：扫码或粘贴登记码一键配对入网（支持无域名公网 IP HTTPS 或离线档案导入），日常上网走设备自身网络；未配置代理时断网保护界面明确置灰并提示原因。
+  2. **单机代理模式**：配合服务端自带的 VLESS REALITY 出站自动配置订阅，无需第三方机场或独立出口，并解锁断网保护防泄漏。
+  3. **多跳进阶模式**：按需在服务端叠加第三方机场、多出口与自定义分流/DNS 规则，桌面端自动同步档案与订阅。
+- **支持平台**：
+  - **macOS**：Apple 芯片（`aarch64.dmg`）与 Intel（`x64.dmg`）
+  - **Linux**：x86_64（`amd64.deb`）与 ARM64（`arm64.deb`），支持 Ubuntu 24.04 / Debian 13 起
+  - **Windows**：x64（`x64-setup.exe`）
+- **多语言与自动更新**：界面支持 14 种语言（MoonSage 新增文案提供中英双语，其余语言回退英文）；内置验签自动更新（默认关闭自动检查，支持设置可选更新镜像，更新包须通过 minisign 公钥与版本签名校验）。
 
-请到发布页面下载对应的安装包：[Release page](https://github.com/clash-verge-rev/clash-verge-rev/releases)<br>
-Go to the [Release page](https://github.com/clash-verge-rev/clash-verge-rev/releases) to download the corresponding installation package<br>
-Supports Windows (x64/x86), Linux (x64/arm64) and macOS 11+ (intel/apple).
-支持 Windows (x64/x86)、Linux (x64/arm64) 和 macOS 11+ (intel/apple)。
+## 安装包签名与校验
 
-#### 我应当怎样选择发行版
+### 签名现状与系统放行
 
-| 版本        | 特征                                     | 链接                                                                                   |
-| :---------- | :--------------------------------------- | :------------------------------------------------------------------------------------- |
-| Stable      | 正式版，高可靠性，适合日常使用。         | [Release](https://github.com/clash-verge-rev/clash-verge-rev/releases)                 |
-| Alpha(废弃) | 测试发布流程。                           | [Alpha](https://github.com/clash-verge-rev/clash-verge-rev/releases/tag/alpha)         |
-| AutoBuild   | 滚动更新版，适合测试反馈，可能存在缺陷。 | [AutoBuild](https://github.com/clash-verge-rev/clash-verge-rev/releases/tag/autobuild) |
+- **Windows（未代码签名）**：Windows 安装包（`MoonSage_<版本>_x64-setup.exe`）**没有代码签名**，首次运行会触发 SmartScreen 提示「Windows 已保护你的电脑」。请先按下方核对 `SHA256SUMS`，确认一致后点击 **「更多信息」→「仍要运行」**。
+- **macOS（首版未签名、未公证）**：首个公开发布版本的 macOS 安装包（`.dmg`）**尚未经过 Apple Developer 签名与公证**，从浏览器下载后首次打开会被系统拦下。请先核对 `SHA256SUMS`，再按以下步骤放行（待正式签名公证启用后将替换此说明）：
+  1. 打开 `.dmg`，将 `MoonSage` 拖入「应用程序」；
+  2. 双击尝试打开一次，随后打开 **「系统设置」→「隐私与安全性」**，下滑找到 MoonSage 被阻止的提示，点击 **「仍要打开」** 并输入密码；
+  3. 备用命令行方式：`xattr -dr com.apple.quarantine /Applications/MoonSage.app`。
+- **Linux**：`.deb` 包提供 `SHA256SUMS` 与 GitHub 构建来源证明。
 
-#### 安装说明和常见问题，请到 [文档页](https://clash-verge-rev.github.io/) 查看
+### 核对 `SHA256SUMS` 与构建来源证明
 
-### TG 频道: [@clash_verge_rev](https://t.me/clash_verge_re)
+从 [Releases](https://github.com/je00/moonsage-app/releases) 同时下载安装包与同版本的 `SHA256SUMS` 到同一目录：
 
----
+```bash
+# macOS
+shasum -a 256 --ignore-missing -c SHA256SUMS
 
-## Promotion
+# Linux
+sha256sum --ignore-missing -c SHA256SUMS
+```
 
-### ✈️ [AI云边 -- 全新架构机场 ClaudeBorder](https://cruise.54678999.xyz/#/register?code=58q5UJZc)
+Windows（PowerShell，将输出与 `SHA256SUMS` 对应行比对，不区分大小写）：
 
-🔥热销中使用本链接注册即送 **3 天免费试用**，每日 **1GB 流量**：👉 [点此注册](https://cruise.54678999.xyz/#/register?code=58q5UJZc)
+```powershell
+(Get-FileHash .\MoonSage_<版本>_x64-setup.exe -Algorithm SHA256).Hash
+```
 
-#### AI云边 -- 全新架构机场。
+使用 GitHub CLI 核验构建来源证明：
 
-- 💻 多次**技术迭代后**全新亮相。
-- 🗺 全**高速稳定**正价节点。
-- 🌏 **海外团队**，不跑路
-- 🚀 线路**冗余**设计，**自动化运维**对抗各类封锁
-- 👨‍🦲 团队架构师为**大厂**网络架构师
-- 💰 极致**稳定**，亲民价**价格**
-- 🌐 全面支持**流媒体及各AI访问**
-- 🙋 7*12小时真人客服。解决您的各类问题。
+```bash
+gh attestation verify <安装包文件> --repo je00/moonsage-app
+```
 
-🌐 官网：👉 [https://www.claudeborder.com](https://cruise.54678999.xyz/#/register?code=58q5UJZc)
+### 团队角色
 
-### 🤖 [GPTKefu —— 与 Crisp 深度整合的 AI 智能客服平台](https://gptkefu.com)
+当前项目的代码作者、代码审查与发布批准均由维护者 **`je00`** 担任。
 
-- 🧠 深度理解完整对话上下文 + 图片识别，自动给出专业、精准的回复，告别机械式客服。
-- ♾️ **不限回答数量**，无额度焦虑，区别于其他按条计费的 AI 客服产品。
-- 💬 售前咨询、售后服务、复杂问题解答，全场景轻松覆盖，真实用户案例已验证效果。
-- ⚡ 3 分钟极速接入，零门槛上手，即刻提升客服效率与客户满意度。
-- 🎁 高级套餐免费试用 14 天，先体验后付费：👉 [立即试用](https://gptkefu.com)
-- 📢 智能客服TG 频道：[@crisp_ai](https://t.me/crisp_ai)
+### 隐私说明
 
----
+MoonSage Desktop **不收集任何遥测、统计或崩溃数据**，所有配置、密钥与日志仅保存在本机。按代码实际行为，程序会连接：
 
-## Features
+- **用户自己的服务端与代理配置**：用户指定的 MoonSage 服务端（经本机 `moonsaged` 控制口）、用户配置的代理节点、订阅链接、DNS 与可选 WebDAV 备份服务器；
+- **应用更新检查**：默认关闭自动检查；用户手动检查或启用后，连接 GitHub Releases（`je00/moonsage-app`）以及用户在设置中填写的可选镜像地址；
+- **首页 IP 信息卡**：仅在首页处于可见状态时查询公共 IP 回显接口（详见 [PRIVACY.md](./PRIVACY.md) 第 4.5 节与第 6 节关闭/规避说明）。
 
-- 基于性能强劲的 Rust 和 Tauri 2 框架
-- 内置[Clash.Meta(mihomo)](https://github.com/MetaCubeX/mihomo)内核，并支持切换 `Alpha` 版本内核。
-- 简洁美观的用户界面，支持自定义主题颜色、代理组/托盘图标以及 `CSS Injection`。
-- 配置文件管理和增强（Merge 和 Script），配置文件语法提示。
-- 系统代理和守卫、`TUN(虚拟网卡)` 模式。
-- 可视化节点和规则编辑
-- WebDav 配置备份和同步
+完整网络连接与本机数据说明见 [PRIVACY.md](./PRIVACY.md)。
 
-### FAQ
+## 本地开发与构建
 
-Refer to [Doc FAQ Page](https://clash-verge-rev.github.io/faq/windows.html)
-
-### Donation
-
-[捐助Clash Verge Rev的开发](https://github.com/sponsors/clash-verge-rev)
-
-## Development
-
-See [CONTRIBUTING.md](./CONTRIBUTING.md) for more details.
-
-To run the development server, execute the following commands after all prerequisites for **Tauri** are installed:
+完成 [Tauri 环境准备](https://tauri.app/start/prerequisites/) 后：
 
 ```shell
-pnpm i
+HUSKY=0 pnpm install --frozen-lockfile
 pnpm run prebuild
 pnpm dev
 ```
 
-`pnpm dev` preserves the Development Channel's installed service state: an
-existing service is used, while a previously uninstalled service remains
-uninstalled and the app starts in Sidecar mode. Use `pnpm dev:service` to
-explicitly install or update the isolated development service before launch,
-or `pnpm dev:sidecar` to force the unprivileged Sidecar workflow.
+运行测试与检查（与公开 CI 一致）：
 
-## Contributions
+```shell
+pnpm test
+scripts/moonsage-check.sh --all
+```
 
-Issue and PR welcome!
+更多说明见 [CONTRIBUTING.md](./CONTRIBUTING.md) 与 [SECURITY.md](./SECURITY.md)。相对上游的修改清单见 [MOONSAGE-CHANGES.md](./MOONSAGE-CHANGES.md) 与 [crates/clash-verge-service-ipc/MOONSAGE-CHANGES.md](./crates/clash-verge-service-ipc/MOONSAGE-CHANGES.md)。
 
-## Acknowledgement
+## 致谢
 
-Clash Verge rev was based on or inspired by these projects and so on:
+MoonSage Desktop 基于 [Clash Verge Rev](https://github.com/clash-verge-rev/clash-verge-rev)（GPL-3.0）派生，后者构建于以下开源项目之上：
 
-- [zzzgydi/clash-verge](https://github.com/zzzgydi/clash-verge): A Clash GUI based on tauri. Supports Windows, macOS and Linux.
-- [tauri-apps/tauri](https://github.com/tauri-apps/tauri): Build smaller, faster, and more secure desktop applications with a web frontend.
-- [Dreamacro/clash](https://github.com/Dreamacro/clash): A rule-based tunnel in Go.
-- [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo): A rule-based tunnel in Go.
-- [Fndroid/clash_for_windows_pkg](https://github.com/Fndroid/clash_for_windows_pkg): A Windows/macOS GUI based on Clash.
-- [vitejs/vite](https://github.com/vitejs/vite): Next generation frontend tooling. It's fast!
+- [zzzgydi/clash-verge](https://github.com/zzzgydi/clash-verge)
+- [tauri-apps/tauri](https://github.com/tauri-apps/tauri)
+- [MetaCubeX/mihomo](https://github.com/MetaCubeX/mihomo)
+- [vitejs/vite](https://github.com/vitejs/vite)
 
-## Privacy
+## 许可证
 
-Clash Verge Rev 不收集任何用户数据，配置与日志仅保存在本地。详见[隐私政策](./PRIVACY.md)。
-
-Clash Verge Rev does not collect any user data; configuration and logs stay on
-your own device. See the [Privacy Policy](./PRIVACY.md) for details.
-
-## License
-
-GPL-3.0 License. See [License here](./LICENSE) for details.
+本项目遵循 **GNU General Public License v3.0 (GPL-3.0)** 协议，详见 [LICENSE](./LICENSE)。

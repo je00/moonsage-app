@@ -28,6 +28,10 @@ import {
 import { useTranslation } from 'react-i18next'
 
 import { BaseDialog } from '@/components/base'
+import {
+  cardMenuItemLocked,
+  type CardLock,
+} from '@/components/moonsage/moonsage-view'
 import { EditorViewer } from '@/components/profile/editor-viewer'
 import { GroupsEditorViewer } from '@/components/profile/groups-editor-viewer'
 import { RulesEditorViewer } from '@/components/profile/rules-editor-viewer'
@@ -76,6 +80,10 @@ export interface ProfileItemProps {
   onSelectionChange?: () => void
   timerUpdateRevision: number
   completedUpdateRevision: number
+  /** MoonSage：自动配置下这张卡锁不锁（Z8d 方案第一节 2） */
+  moonsageLock?: CardLock
+  /** MoonSage：本机订阅上次下失败时的那句话（设计 6.5），没有是空的 */
+  moonsageNote?: string
 }
 
 const ProfileItemBase = (props: ProfileItemProps) => {
@@ -95,6 +103,8 @@ const ProfileItemBase = (props: ProfileItemProps) => {
     onSelectionChange,
     timerUpdateRevision,
     completedUpdateRevision,
+    moonsageLock = 'none',
+    moonsageNote = '',
   } = props
 
   const [element, setElement] = useState<Element | null>(null)
@@ -642,8 +652,9 @@ const ProfileItemBase = (props: ProfileItemProps) => {
     <Box ref={setElement} sx={{ position: 'relative', borderRadius: '8px' }}>
       <ProfileBox
         aria-selected={selected}
+        sx={moonsageLock === 'other' ? { opacity: 0.5 } : undefined}
         onClick={(e) => {
-          if (activating) {
+          if (activating || moonsageLock === 'other') {
             e.preventDefault()
             e.stopPropagation()
             return
@@ -821,6 +832,15 @@ const ProfileItemBase = (props: ProfileItemProps) => {
             </>
           }
         </Box>
+        {moonsageNote && (
+          <Typography
+            component="div"
+            color="warning.main"
+            sx={{ fontSize: 12, textAlign: 'right' }}
+          >
+            {moonsageNote}
+          </Typography>
+        )}
         {hasExtra ? (
           <Box sx={{ ...boxStyle, fontSize: 14 }}>
             <span title={t('shared.labels.usedTotal')}>
@@ -859,7 +879,14 @@ const ProfileItemBase = (props: ProfileItemProps) => {
           <MenuItem
             key={item.label}
             onClick={item.handler}
-            disabled={item.disabled}
+            disabled={
+              item.disabled ||
+              cardMenuItemLocked(
+                moonsageLock,
+                item.label === menuLabels.update ||
+                  item.label === menuLabels.updateViaProxy,
+              )
+            }
             sx={[
               {
                 minWidth: 120,

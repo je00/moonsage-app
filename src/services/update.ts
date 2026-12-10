@@ -1,11 +1,12 @@
-import {
-  check,
-  type CheckOptions,
-  type Update,
-} from '@tauri-apps/plugin-updater'
 import { compareVersions as compareSemver } from 'compare-versions'
 
 import { version as appVersion } from '@root/package.json'
+
+import { type AppUpdate, checkUpdate } from './cmds'
+
+// MoonSage（oss-ci-release-signing）：查更新走后端的 check_update，和下载安装用同一组地址（含设置里的更新镜像）；
+// 插件的 JS check() 只认 tauri.conf.json 里的地址。
+export type Update = AppUpdate & { available: true }
 
 const SEMVER_FULL_REGEX =
   /^\d+(?:\.\d+){1,2}(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/
@@ -41,39 +42,15 @@ const compareVersions = (a: string | null, b: string | null): number | null => {
   }
 }
 
-const resolveRemoteVersion = (update: Update): string | null => {
-  const primary = ensureSemver(update.version)
-  if (primary) return primary
-
-  const fallbackPrimary = extractSemver(update.version)
-  if (fallbackPrimary) return fallbackPrimary
-
-  const raw = update.rawJson ?? {}
-  const rawVersion = ensureSemver(
-    typeof raw.version === 'string' ? raw.version : null,
-  )
-  if (rawVersion) return rawVersion
-
-  const tagVersion = extractSemver(
-    typeof raw.tag_name === 'string' ? raw.tag_name : null,
-  )
-  if (tagVersion) return tagVersion
-
-  const nameVersion = extractSemver(
-    typeof raw.name === 'string' ? raw.name : null,
-  )
-  if (nameVersion) return nameVersion
-
-  return null
-}
+const resolveRemoteVersion = (update: Update): string | null =>
+  ensureSemver(update.version) ?? extractSemver(update.version)
 
 const localVersionNormalized = normalizeVersion(appVersion)
 
-export const checkUpdateSafe = async (
-  options?: CheckOptions,
-): Promise<Update | null> => {
-  const result = await check(options ?? {})
-  if (!result) return null
+export const checkUpdateSafe = async (): Promise<Update | null> => {
+  const found = await checkUpdate()
+  if (!found) return null
+  const result: Update = { ...found, available: true }
 
   const remoteVersion = resolveRemoteVersion(result)
   const comparison = compareVersions(remoteVersion, localVersionNormalized)
@@ -82,16 +59,7 @@ export const checkUpdateSafe = async (
     /^\d+\.\d+\.\d+\+[0-9A-Za-z.-]+$/.test(localVersionNormalized ?? '') &&
     remoteVersion === localVersionNormalized?.split('+')[0]
 
-  if (comparison !== null && comparison <= 0 && !isBuildToStable) {
-    try {
-      await result.close()
-    } catch (err) {
-      console.warn('[updater] failed to close stale update resource', err)
-    }
-    return null
-  }
+  if (comparison !== null && comparison <= 0 && !isBuildToStable) return null
 
   return result
 }
-
-export type { CheckOptions }
