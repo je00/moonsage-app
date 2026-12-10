@@ -1,6 +1,6 @@
 [package]
 name = "clash-verge"
-version = "0.7.0-rc.1"
+version = "0.7.0-rc.2"
 description = "MoonSage desktop app (fork of Clash Verge Rev)"
 authors = ["zzzgydi", "Tunglies", "wonfen", "MystiPanda"]
 license = "GPL-3.0-only"

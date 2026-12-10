@@ -110,7 +110,7 @@ describe('标签和版本号', () => {
     expect(json('package.json').version).toBe(v)
     expect(releaseVersion(`moonsage-v${v}`)).toEqual({
       version: v,
-      prerelease: false,
+      prerelease: /-rc\.\d+$/.test(v),
     })
     expect(() => releaseVersion('moonsage-v999.0.0')).toThrow(/bump 999\.0\.0/)
     expect(() => releaseVersion(`v${v}`)).toThrow(/moonsage-v/)
