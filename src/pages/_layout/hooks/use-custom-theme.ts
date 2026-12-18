@@ -3,7 +3,6 @@ import {
   getCurrentWebviewWindow,
   WebviewWindow,
 } from '@tauri-apps/api/webviewWindow'
-import { Theme as TauriOsTheme } from '@tauri-apps/api/window'
 import { useEffect, useMemo } from 'react'
 
 import { useVerge } from '@/hooks/use-verge'
@@ -90,6 +89,15 @@ export const useCustomTheme = () => {
       return
     }
 
+    // On macOS tao can report the previous appearance or miss the change.
+    if (navigator.userAgent.includes('Macintosh')) {
+      const query = window.matchMedia('(prefers-color-scheme: dark)')
+      const sync = () => setMode(query.matches ? 'dark' : 'light')
+      sync()
+      query.addEventListener('change', sync)
+      return () => query.removeEventListener('change', sync)
+    }
+
     let isMounted = true
 
     const timerId = setTimeout(() => {
@@ -132,19 +140,12 @@ export const useCustomTheme = () => {
       return
     }
 
-    if (theme_mode === 'system') {
-      appWindow.setTheme(null).catch((err) => {
-        console.error(
-          'Failed to set window theme to follow system (setTheme(null)):',
-          err,
-        )
-      })
-    } else if (mode) {
-      appWindow.setTheme(mode as TauriOsTheme).catch((err) => {
-        console.error(`Failed to set window theme to ${mode}:`, err)
-      })
-    }
-  }, [mode, appWindow, theme_mode])
+    const native =
+      theme_mode === 'light' || theme_mode === 'dark' ? theme_mode : null
+    appWindow.setTheme(native).catch((err) => {
+      console.error(`Failed to set window theme to ${theme_mode}:`, err)
+    })
+  }, [appWindow, theme_mode])
 
   const theme = useMemo(() => {
     const setting = theme_setting || {}

@@ -2,9 +2,12 @@
 
 本程序是 MoonSage 客户端电脑版，从 Clash Verge Rev（https://github.com/clash-verge-rev/clash-verge-rev ，GPL-3.0）的 v2.5.10（2026-11-03 发布）派生，由 MoonSage 项目修改，修改从 2026-11-17 开始。许可证照旧是 GPL-3.0，见 LICENSE。
 
-改了什么：改名成 MoonSage、换皮；加「内网」页、首页「内网」卡、托盘的内网状态，经本机控制口和 moonsaged（另一个程序）说话；上游的自动更新和发布流程换成 MoonSage 自己的（只从 je00/moonsage-app 的发布页和设置里的镜像取更新、换了更新签名的公钥、更新包要签进版本号），去掉赞助和指向上游的链接；后端文案取不到的语言回英文（上游回中文）。
+改了什么：改名成 MoonSage、换皮；加「内网」页、首页「内网」卡、托盘的内网状态，经本机控制口和 moonsaged（另一个程序）说话；上游的自动更新和发布流程换成 MoonSage 自己的（只从 je00/moonsage-app 的发布页和设置里的镜像取更新、换了更新签名的公钥、更新包要签进版本号），去掉赞助和指向上游的链接，去掉上游的 husky（装依赖时会改 git 的钩子路径）；后端文案取不到的语言回英文（上游回中文）。
+
+Linux 桌面更新只验证一次管理员密码，验签装包和后台设置一并执行。后台组件按层切换，健康检查失败时自动换回。
 
 退出时和上游不一样的地方（Z8i，Z8i 方案）：
+- Windows 覆盖安装先请求正在运行的 App 保留联网并退出，等五秒仍未退出才交给重启管理器。普通退出和卸载照旧清理。三端升级按运行中的程序和启动配置核对摘要，未变的组件不重启。
 - 被系统要求退出（Dock、Cmd+Q、注销关机）时停内核失败，上游整个放弃；这里照样以当前用户关系统代理、改回 DNS，停内核只是超时（服务还在、内核可能还在跑）时也改回 DNS，fake-ip 会被绕开一小段，可以接受。
 - 托盘「退出」停内核失败、服务的口还在时，上游清退出标志、弹通知，随后照样退出；紧接着的尽力清理现在也会关代理、改 DNS，服务没了时还可能起一次管理员认证。轻量模式下清了退出标志以后上游会拦下这次退出，那时什么都不清，照上游。
 
@@ -17,14 +20,27 @@
 - .github/ISSUE_TEMPLATE/config.yml
 - .github/ISSUE_TEMPLATE/feature_request.yml
 - .github/ISSUE_TEMPLATE/i18n_request.yml
+- .github/agents/agentic-workflows.md（删了）
+- .github/aw/actions-lock.json（删了）
+- .github/skills/agentic-workflows/SKILL.md（删了）
+- .github/workflows/ai-slop-gate.yml（删了）
 - .github/workflows/autobuild-check-test.yml（删了）
 - .github/workflows/autobuild.yml（删了）
+- .github/workflows/cargo-audit.yml（删了）
 - .github/workflows/check-commit-needs-build.yml（删了）
 - .github/workflows/clean-old-assets.yml（删了）
-- .github/workflows/contract-parity.yml
+- .github/workflows/contract-parity.yml（删了）
+- .github/workflows/copilot-setup-steps.yml（删了）
+- .github/workflows/cross_check.yaml（删了）
 - .github/workflows/dev.yml（删了）
+- .github/workflows/docs-consistency.yml（删了）
+- .github/workflows/frontend-check.yml（删了）
+- .github/workflows/lint-clippy.yml（删了）
+- .github/workflows/pr-ai-slop-review.lock.yml（删了）
+- .github/workflows/pr-ai-slop-review.md（删了）
 - .github/workflows/prepare-release.yml（删了）
 - .github/workflows/release.yml
+- .github/workflows/rustfmt.yml（删了）
 - .github/workflows/signpath-test.yml（删了）
 - .github/workflows/telegram-notify.yml（删了）
 - .github/workflows/updater.yml（删了）
@@ -35,6 +51,7 @@
 - README.md
 - biome.json
 - crates/clash-verge-i18n/src/lib.rs
+- deny.toml
 - docs/CONTRIBUTING_i18n.md
 - docs/README_en.md（删了）
 - docs/README_es.md（删了）
@@ -48,6 +65,8 @@
 - knip.json
 - package.json
 - pnpm-lock.yaml
+- pnpm-workspace.yaml
+- scripts/contract-inputs.json
 - scripts/dev-service.mjs
 - scripts/dev.mjs
 - scripts/prebuild.mjs
@@ -88,6 +107,7 @@
 - src-tauri/src/cmd/mod.rs
 - src-tauri/src/cmd/profile.rs
 - src-tauri/src/cmd/save_profile.rs
+- src-tauri/src/cmd/service.rs
 - src-tauri/src/cmd/verge.rs
 - src-tauri/src/cmd/webdav.rs
 - src-tauri/src/config/clash.rs
@@ -100,12 +120,14 @@
 - src-tauri/src/core/manager/mod.rs
 - src-tauri/src/core/manager/state.rs
 - src-tauri/src/core/proxy_control.rs
+- src-tauri/src/core/runstate/probe.rs
 - src-tauri/src/core/service.rs
 - src-tauri/src/core/sysopt.rs
 - src-tauri/src/core/timer.rs
 - src-tauri/src/core/tray/mod.rs
 - src-tauri/src/core/updater.rs
 - src-tauri/src/enhance/mod.rs
+- src-tauri/src/feat/clash.rs
 - src-tauri/src/feat/config.rs
 - src-tauri/src/feat/effects.rs
 - src-tauri/src/feat/profile.rs
@@ -120,6 +142,7 @@
 - src-tauri/src/utils/resolve/mod.rs
 - src-tauri/src/utils/resolve/scheme.rs
 - src-tauri/src/utils/resolve/window.rs
+- src-tauri/src/utils/resolve/window_script.rs
 - src-tauri/src/utils/schtasks.rs
 - src-tauri/src/utils/server.rs
 - src-tauri/tauri.conf.json
@@ -133,6 +156,7 @@
 - src/assets/image/icon_light.svg
 - src/assets/image/logo.ico
 - src/assets/image/logo.svg
+- src/assets/styles/layout.scss
 - src/components/base/base-page.tsx
 - src/components/home/enhanced-card.tsx
 - src/components/home/proxy-tun-card.tsx
@@ -140,6 +164,8 @@
 - src/components/layout/layout-sidebar.tsx
 - src/components/layout/notice-manager.test.ts
 - src/components/layout/notice-manager.tsx
+- src/components/layout/service-migration-dialog.test.ts
+- src/components/layout/service-migration-dialog.tsx
 - src/components/profile/profile-box.tsx
 - src/components/profile/profile-item.tsx
 - src/components/proxy/provider-button.tsx
@@ -151,12 +177,14 @@
 - src/components/setting/mods/clash-core-viewer.tsx
 - src/components/setting/mods/dns-viewer.tsx
 - src/components/setting/mods/misc-viewer.tsx
+- src/components/setting/mods/sysproxy-viewer.tsx
 - src/components/setting/mods/tun-viewer.tsx
 - src/components/setting/mods/update-viewer.tsx
 - src/components/setting/setting-clash.tsx
 - src/components/setting/setting-system.tsx
 - src/components/setting/setting-verge-advanced.tsx
 - src/components/shared/proxy-control-switches.tsx
+- src/hooks/use-system-proxy-state.ts
 - src/index.html
 - src/locales/en/layout.json
 - src/locales/en/settings.json
@@ -164,6 +192,7 @@
 - src/locales/zh/settings.json
 - src/locales/zhtw/layout.json
 - src/locales/zhtw/settings.json
+- src/main.tsx
 - src/pages/_layout.tsx
 - src/pages/_layout/hooks/use-custom-theme.ts
 - src/pages/_navigation-meta.ts
@@ -178,6 +207,7 @@
 - src/services/bindings.ts
 - src/services/cmds.ts
 - src/services/i18n.ts
+- src/services/states.ts
 - src/services/update.ts
 - src/types/generated/i18n-keys.ts
 - src/types/generated/i18n-resources.ts

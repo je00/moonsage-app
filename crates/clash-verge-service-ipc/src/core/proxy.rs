@@ -114,6 +114,13 @@ fn apply_real(config: &MacosProxyConfig) -> anyhow::Result<()> {
             },
         ),
     };
+    if sysproxy::Sysproxy::snapshot().is_ok_and(|snapshot| match config {
+        MacosProxyConfig::Global { .. } => snapshot.matches_global(&system),
+        MacosProxyConfig::Pac { .. } => snapshot.matches_pac(&auto) && snapshot.bypass_matches(&system.bypass),
+        MacosProxyConfig::Disabled => snapshot.is_all_disabled(),
+    }) {
+        return Ok(());
+    }
     sysproxy::apply_privileged_native(&system, &auto).map_err(Into::into)
 }
 

@@ -295,6 +295,34 @@ Function PageReinstallUpdateSelection
     StrCpy $ReinstallPageCheck 2
   ${EndIf}
 FunctionEnd
+; Only the fixed installed executable may receive a handoff. A 32-bit
+; installer cannot read the path of a 64-bit process through Get-Process.
+!macro MoonSageUpgradeExit
+  Push $0
+  System::Call 'kernel32::SetEnvironmentVariableW(w "MOONSAGE_UPGRADE_EXE", w "$INSTDIR\${MAINBINARYNAME}.exe") i.r0'
+  ${If} $0 <> 0
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "\
+      $$ErrorActionPreference = $\'Stop$\'; \
+      $$apps = Get-CimInstance Win32_Process -OperationTimeoutSec 3 | Where-Object { $$_.ExecutablePath -eq $$env:MOONSAGE_UPGRADE_EXE }; \
+      foreach ($$app in $$apps) { \
+        $$p = [Diagnostics.Process]::GetProcessById($$app.ProcessId); \
+        try { \
+          $$event = [Threading.EventWaitHandle]::OpenExisting(($\'Global\io.github.je00.moonsage.Update.$\' + $$p.Id), [Security.AccessControl.EventWaitHandleRights]::Modify); \
+          [void]$$event.Set(); $$event.Dispose() \
+        } catch { }; \
+        if (!$$p.WaitForExit(5000)) { exit 1 } \
+      }; exit 0"'
+    Pop $0
+    System::Call 'kernel32::SetEnvironmentVariableW(w "MOONSAGE_UPGRADE_EXE", p 0)'
+  ${Else}
+    StrCpy $0 "error"
+  ${EndIf}
+  ${If} $0 != 0
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ${EndIf}
+  Pop $0
+!macroend
+
 Function PageLeaveReinstall
   ${NSD_GetState} $R2 $R1
 
@@ -333,7 +361,14 @@ Function PageLeaveReinstall
   ${EndIf}
 
   reinst_uninstall:
-    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    ${If} $WixMode = 1
+      !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    ${ElseIf} $UpdateMode = 1
+    ${OrIf} $R0 <> 0
+      !insertmacro MoonSageUpgradeExit
+    ${Else}
+      !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    ${EndIf}
 
     HideWindow
     ClearErrors
@@ -380,7 +415,7 @@ Function PageLeaveReinstall
     Return
 
   reinst_done:
-    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+    !insertmacro MoonSageUpgradeExit
 FunctionEnd
 
 ; 5. MoonSage（Z9c C3）：不给选安装目录，固定在 Program Files\MoonSage（.onInit 里钉死）。安装包要提权跑装到这里的
@@ -770,6 +805,26 @@ Section WebView2
   ${EndIf}
 SectionEnd
 
+; nsExec recognizes UTF-16LE with a BOM, but otherwise reads the pipe in the system code page.
+; Pass the directory as data, never as part of the elevated PowerShell script.
+!macro RunMoonSage directory arguments
+  System::Call 'kernel32::SetEnvironmentVariableW(w "MOONSAGE_NSIS_DIR", w "${directory}") i.r0'
+  ${If} $0 == 0
+    StrCpy $0 "error"
+  ${Else}
+    nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command "\
+      [Console]::OutputEncoding = [Text.Encoding]::UTF8; \
+      $$log = [IO.StreamWriter]::new([Console]::OpenStandardOutput(), [Text.Encoding]::Unicode); \
+      $$log.AutoFlush = $$true; \
+      try { \
+        & ($$env:MOONSAGE_NSIS_DIR + $\'\moonsage.exe$\') ${arguments} 2>&1 | ForEach-Object { $$log.WriteLine([string]$$_) }; \
+        exit $$LASTEXITCODE \
+      } catch { $$log.WriteLine($$_.Exception.Message); exit 1 }"'
+    Pop $0
+    System::Call 'kernel32::SetEnvironmentVariableW(w "MOONSAGE_NSIS_DIR", p 0)'
+  ${EndIf}
+!macroend
+
 Section Install
   SetOutPath $INSTDIR
 
@@ -778,7 +833,7 @@ Section Install
   !endif
 
   ; MoonSage（Z9c）：上游这里重置系统的 TCP 设置（netsh int tcp res），去掉：安装包不改系统的网络设置
-  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  !insertmacro MoonSageUpgradeExit
 
   ; Ensure startup folders exist
   CreateDirectory "C:\ProgramData\Microsoft\Windows\Start Menu\Programs\Startup"
@@ -871,10 +926,9 @@ Section Install
   ; 放在写完卸载程序、卸载项以后：中途停下的，「应用和功能」里照样卸得掉（Z9c WG10 上机撞到：原来停下以后没有卸载项）。
   ; 每一步看退出码，不成就停、说清是哪一步怎么办（上游这里不看退出码：特权服务拒装被抢建的目录时，安装照样「成功」）。
   DetailPrint "放 MoonSage 内网服务的程序（moonsage install）..."
-  nsExec::ExecToLog '"$INSTDIR\resources\moonsage\moonsage.exe" install --pkg-dir "$INSTDIR\resources\moonsage"'
-  Pop $0
+  !insertmacro RunMoonSage "$INSTDIR\resources\moonsage" "install --pkg-dir $$env:MOONSAGE_NSIS_DIR"
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONSTOP "放 MoonSage 内网服务的程序没成（退出码 $0），安装停在这里。$\r$\n看「显示细节」里的原因；多半是 C:\ProgramData\MoonSage 或 C:\Program Files\MoonSage\service 被别的账户建过：确认里面没有要留的，以管理员删掉再装（先在「应用和功能」里把装了一半的 MoonSage 卸掉）。" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "内网服务安装或更新失败（退出码 $0）。已停止后续安装。$\r$\n请查看「显示细节」或 C:\ProgramData\MoonSage\upgrade.log。若提示需要开机恢复，请保留原文件并重启。" /SD IDOK
     Abort "moonsage install 没成（退出码 $0）"
   ${EndIf}
 
@@ -887,7 +941,7 @@ Section Install
   nsExec::ExecToLog '"$INSTDIR\resources\moonsage-service-install.exe" --install-service --install-core "$INSTDIR\verge-mihomo.exe" --sha256 "${MIHOMO_SHA256}"'
   Pop $0
   ${If} $0 != 0
-    MessageBox MB_OK|MB_ICONSTOP "装 MoonSage 特权服务没成（退出码 $0），安装停在这里。$\r$\n看「显示细节」里的原因；多半是 C:\ProgramData\moonsage-service 被别的账户建过：确认里面没有要留的，以管理员删掉再装（先在「应用和功能」里把装了一半的 MoonSage 卸掉）。" /SD IDOK
+    MessageBox MB_OK|MB_ICONSTOP "特权服务或内核更新失败（退出码 $0）。$\r$\n请查看「显示细节」或 C:\ProgramData\moonsage-service\bin\upgrade.log。若提示需要开机恢复，请保留原文件并重启。" /SD IDOK
     Abort "moonsage-service-install 没成（退出码 $0）"
   ${EndIf}
 
@@ -952,15 +1006,18 @@ Section Uninstall
     !insertmacro NSIS_HOOK_PREUNINSTALL
   !endif
 
-  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ${If} $UpdateMode = 1
+    !insertmacro MoonSageUpgradeExit
+  ${Else}
+    !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
+  ${EndIf}
 
   ; MoonSage（Z9c C3、D7）：先卸 moonsaged（停服务、撤 WFP 和 hosts 那一段、删服务、配置、程序），再卸特权服务，最后删 App 的
   ; 文件。升级（/UPDATE）时都不卸：新版装的时候换程序、重起服务，登记和配置留着。不成就停，App 先不卸，好再卸一次。
   ${If} $UpdateMode <> 1
     IfFileExists "$PROGRAMFILES64\MoonSage\service\moonsage.exe" 0 moonsage_uninstalled
       DetailPrint "卸 MoonSage 内网服务（moonsage uninstall）..."
-      nsExec::ExecToLog '"$PROGRAMFILES64\MoonSage\service\moonsage.exe" uninstall --yes'
-      Pop $0
+      !insertmacro RunMoonSage "$PROGRAMFILES64\MoonSage\service" "uninstall --yes"
       ${If} $0 != 0
         MessageBox MB_OK|MB_ICONSTOP "卸 MoonSage 内网服务没成（退出码 $0），App 先不卸。$\r$\n看「显示细节」里的原因，处理完再卸一次；还不行在管理员终端里跑 moonsage uninstall --force。" /SD IDOK
         Abort "moonsage uninstall 没成（退出码 $0）"

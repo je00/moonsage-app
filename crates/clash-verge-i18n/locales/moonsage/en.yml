@@ -1,5 +1,8 @@
 # MoonSage 新加，2026-11（Z8j）。App 后端（Rust）的 MoonSage 文案，英文；说明见同目录的 zh.yml。
 moonsage:
+  serviceUpdate:
+    required: "Background service update required"
+    available: "Background component update available. Your connection will pause for about 1 second."
   listSep: ", "
   leftover:
     notify:
@@ -12,6 +15,7 @@ moonsage:
       notRestored: "MoonSage did not quit normally last time and the system proxy still points at it and could not be restored: in Windows Settings → Network & internet → Proxy, turn off \"Use a proxy server\""
   # Z8k: the tray "Intranet" group, the kill switch items and the kill switch line in the tray tooltip. {x} is a placeholder
   tray:
+    quitKeepAlive: "Quit and stay connected"
     intranet:
       error: "Intranet: {message}"
       notYet: "Intranet: not connected to moonsaged yet"

@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "سرویس پس‌زمینه باید به‌روز شود",
+    "available": "به‌روزرسانی اجزای پس‌زمینه موجود است. اتصال حدود ۱ ثانیه قطع می‌شود.",
+    "apply": "اکنون به‌روز شود",
+    "later": "بعداً"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "این کد QR حاوی کد ثبت‌نام است.",
     "secretCode": "کد ثبت‌نام و کد QR را حتی پس از جفت‌سازی محرمانه نگه دارید. حضوری اسکن کنید یا مستقیماً در پنل یا نشست SSH خود جای‌گذاری کنید. تصویر نگیرید و در پیام‌رسان‌ها نفرستید.",
     "startOffline": "جفت‌سازی آفلاین",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "اگر فقط برنامه به‌روز شود و سرویس پس‌زمینه پشتیبانی کند، اتصال‌های پروکسی هنگام راه‌اندازی مجدد برقرار می‌مانند. برای جایگزینی دستی برنامه، «خروج با حفظ اتصال» را از سینی سیستم انتخاب کنید.",
     "mirror": "آینه به‌روزرسانی",
     "mirrorTip": "اختیاری، برای شبکه‌هایی که به GitHub دسترسی ندارند: یک نشانی پایه https که همان فایل‌های انتشار GitHub (از جمله latest.json) را دارد. اول این آزموده می‌شود و سپس GitHub؛ امضای به‌روزرسانی در هر حال بررسی می‌شود.",
     "mirrorInvalid": "نشانی آینه باید با https:// شروع شود و ?، # یا اطلاعات ورود نداشته باشد"

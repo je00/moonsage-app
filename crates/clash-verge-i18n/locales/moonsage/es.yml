@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "Es necesario actualizar el servicio en segundo plano"
+    available: "Hay una actualización de los componentes en segundo plano. La conexión se interrumpirá alrededor de 1 segundo."
   tray:
+    quitKeepAlive: "Salir y mantener la conexión"
     ks:
       noProxy: "El interruptor de corte requiere un proxy"
       proxyRemoved: "El interruptor de corte está activo. Desactívalo para recuperar el acceso directo."

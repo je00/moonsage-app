@@ -16,6 +16,7 @@ import {
 } from '@/components/layout/window-controller'
 import { TrayKsConfirm } from '@/components/moonsage/killswitch/tray-ks-confirm'
 import { LeftoverDialog } from '@/components/moonsage/leftover-dialog'
+import { ServiceUpdateNotice } from '@/components/moonsage/service-update-notice'
 import { useI18n } from '@/hooks/use-i18n'
 import { useVerge } from '@/hooks/use-verge'
 import { useWindowDecorations } from '@/hooks/use-window'
@@ -112,6 +113,7 @@ const Layout = () => {
       {/* 左侧底部窗口控制按钮 */}
       <NoticeManager position={verge?.notice_position} />
       <ServiceMigrationDialog />
+      <ServiceUpdateNotice />
       <SysproxyPrivilegeDialog />
       {/* MoonSage：上次退出没改回的代理、DNS（Z8i 方案） */}
       <LeftoverDialog />

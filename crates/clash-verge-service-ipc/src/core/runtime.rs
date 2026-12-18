@@ -7,6 +7,8 @@ use std::time::Duration;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub(super) struct CoreRuntimeRecord {
     pub(super) pid: u32,
+    #[serde(default)]
+    pub(super) core_sha256: Option<String>,
     pub(super) ipc_path: String,
     pub(super) identity: ProcessIdentity,
 }

@@ -1,8 +1,24 @@
+#[cfg(test)]
+#[path = "installer/rollback_tests.rs"]
+mod rollback_tests;
+#[path = "installer/rollout.rs"]
+mod rollout;
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+#[path = "installer/unix_update.rs"]
+mod unix_update;
+#[cfg(any(test, windows))]
+#[path = "installer/win_files.rs"]
+mod win_files;
+#[cfg(windows)]
+#[path = "installer/win_update.rs"]
+mod win_update;
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 fn main() {
     panic!("This program is not intended to run on this platform.");
 }
 
+#[path = "installer/current.rs"]
+mod current;
 #[cfg(all(target_os = "linux", not(test)))]
 #[path = "installer/selinux.rs"]
 mod selinux;
@@ -301,7 +317,33 @@ fn parse_install_arguments(arguments: impl Iterator<Item = std::ffi::OsString>) 
     })
 }
 
-#[cfg(any(windows, test))]
+#[cfg(unix)]
+fn protected_file(path: &Path, mode: u32) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::symlink_metadata(path)
+        .is_ok_and(|m| m.is_file() && m.uid() == 0 && m.gid() == 0 && m.nlink() == 1 && m.mode() & 0o7777 == mode)
+}
+
+// Publish a fresh inode. Truncating a linked plist or unit would modify
+// its other names and leave the install permanently in need of repair.
+#[cfg(unix)]
+fn publish_unit_file(path: &Path, content: &str) -> Result<(), Error> {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let staged = path.with_added_extension(clash_verge_service_ipc::CORE_STAGING_EXTENSION);
+    remove_ordinary_file_if_exists(&staged)?;
+    let mut file = File::create_new(&staged).with_context(|| format!("failed to create {staged:?}"))?;
+    file.write_all(content.as_bytes())?;
+    file.set_permissions(std::fs::Permissions::from_mode(0o644))?;
+    file.sync_all()?;
+    std::fs::rename(&staged, path).with_context(|| format!("failed to publish {path:?}"))
+}
+
+#[cfg(unix)]
+fn ordinary_content_matches(path: &Path, content: &str) -> bool {
+    protected_file(path, 0o644) && std::fs::read(path).is_ok_and(|b| b == content.as_bytes())
+}
+
 fn installed_payload_matches(
     source: &Path,
     target: &Path,
@@ -377,7 +419,8 @@ fn prepare_requested_cores(requested: &mut [CoreInstallRequest]) -> Result<(), E
                     )
                 })?;
         }
-        validate_core_candidate(&request.source, &request.name, request.sha256.as_ref())?;
+        let (_, digest) = validate_core_candidate(&request.source, &request.name, request.sha256.as_ref())?;
+        request.sha256 = Some(digest);
     }
     Ok(())
 }
@@ -409,9 +452,28 @@ fn install_service_cores(requested: &[CoreInstallRequest]) -> Result<(), Error> 
 
 /// Publishes bundled cores when present; missing cores can be staged later with `--install-core`.
 fn install_bundled_cores() -> Result<(), Error> {
+    let cores = clash_verge_service_ipc::prepare_core_install_directory()?;
+    sweep_core_bookkeeping_leftovers(&cores);
+    for request in bundled_core_requests()? {
+        let CoreInstallRequest { source, name, sha256 } = request;
+        match install_core(&source, &cores, &name, sha256.as_ref()) {
+            Ok(installed) => println!("Installed core {}", installed.display()),
+            // A locked Windows core may prevent an update; retain an existing approved copy.
+            // Without that fallback, installation must fail.
+            Err(error) => {
+                keep_existing_core(error, &cores.join(&name))?;
+            }
+        }
+        allow_core_through_firewall(&cores.join(&name));
+    }
+    Ok(())
+}
+
+fn bundled_core_requests() -> Result<Vec<CoreInstallRequest>, Error> {
+    let mut requests = Vec::new();
     let installer = std::env::current_exe().context("failed to locate the running installer")?;
     let Some(directory) = installer.parent() else {
-        return Ok(());
+        return Ok(requests);
     };
     let mut roots = vec![directory.to_path_buf()];
     if let Some(parent) = directory.parent() {
@@ -427,8 +489,6 @@ fn install_bundled_cores() -> Result<(), Error> {
         roots.push(bundle.join("Contents").join("MacOS"));
     }
 
-    let cores = clash_verge_service_ipc::prepare_core_install_directory()?;
-    sweep_core_bookkeeping_leftovers(&cores);
     let mut seen: Vec<String> = Vec::new();
     for root in roots {
         for stem in BUNDLED_CORE_NAMES {
@@ -449,15 +509,11 @@ fn install_bundled_cores() -> Result<(), Error> {
                     continue;
                 }
             };
-            match install_core(&source, &cores, std::ffi::OsStr::new(&name), None) {
-                Ok(installed) => println!("Installed core {}", installed.display()),
-                // A locked Windows core may prevent an update; retain an existing approved copy.
-                // Without that fallback, installation must fail.
-                Err(error) => {
-                    keep_existing_core(error, &cores.join(&name))?;
-                }
-            }
-            allow_core_through_firewall(&cores.join(&name));
+            requests.push(CoreInstallRequest {
+                sha256: Some(sha256(&source)?),
+                source,
+                name: name.into(),
+            });
         }
     }
     if seen.is_empty() {
@@ -466,7 +522,7 @@ fn install_bundled_cores() -> Result<(), Error> {
             installer.display()
         );
     }
-    Ok(())
+    Ok(requests)
 }
 
 fn keep_existing_core(error: Error, target: &Path) -> Result<(), Error> {
@@ -633,12 +689,12 @@ fn classify_launchd_service_probe(exit_code: Option<i32>, diagnostic: &str) -> R
 }
 
 #[cfg(target_os = "macos")]
-fn probe_launchd_service(debug: bool) -> Result<LaunchdInstallPlan, Error> {
+fn probe_launchd_service(debug: bool) -> Result<(LaunchdInstallPlan, String), Error> {
     if debug {
         println!("Executing: launchctl print {}", launchd_service_target());
     }
 
-    let output = std::process::Command::new("launchctl")
+    let output = std::process::Command::new("/bin/launchctl")
         .args(["print", &launchd_service_target()])
         .output()
         .map_err(|e| anyhow::anyhow!("Failed to probe launchd service: {}", e))?;
@@ -648,7 +704,8 @@ fn probe_launchd_service(debug: bool) -> Result<LaunchdInstallPlan, Error> {
         String::from_utf8_lossy(&output.stderr)
     );
 
-    classify_launchd_service_probe(output.status.code(), &diagnostic)
+    let plan = classify_launchd_service_probe(output.status.code(), &diagnostic)?;
+    Ok((plan, String::from_utf8_lossy(&output.stdout).into_owned()))
 }
 
 #[cfg(unix)]
@@ -745,87 +802,18 @@ fn main() -> Result<(), Error> {
     if run_maintenance_if_requested()? {
         return Ok(());
     }
-    let mut options = parse_install_arguments(std::env::args_os().skip(1))?;
-    let _gate = enter_repair_gate()?;
-    prepare_requested_cores(&mut options.cores)?;
-    if !options.install_service {
-        return install_service_cores(&options.cores);
-    }
-    let group_name = resolve_service_group_name()?;
-    let debug = options.debug;
-    let launchd_install_plan = probe_launchd_service(debug)?;
-    let service_binary_path = bundled_service_binary()?;
-
-    let bundle_path = PathBuf::from("/Library/PrivilegedHelperTools")
-        .join(format!("{}.bundle", clash_verge_service_ipc::MACOS_SERVICE_ID));
-    let contents_path = bundle_path.join("Contents");
-    let macos_path = contents_path.join("MacOS");
-
-    std::fs::create_dir_all(&macos_path).map_err(|e| anyhow::anyhow!("Failed to create bundle directories: {}", e))?;
-
-    let target_binary_path = macos_path.join(clash_verge_service_ipc::SERVICE_BINARY);
-    let staged = stage_binary(&service_binary_path, &target_binary_path)?;
-
-    let info_plist_path = contents_path.join("Info.plist");
-
-    let plist_dir = PathBuf::from("/Library/LaunchDaemons");
-    if !plist_dir.exists() {
-        std::fs::create_dir(&plist_dir).map_err(|e| anyhow::anyhow!("Failed to create plist directory: {}", e))?;
-    }
-
-    let plist_file = plist_dir.join(format!("{}.plist", clash_verge_service_ipc::MACOS_SERVICE_ID));
-
-    let launchd_plist_content = format!(
-        include_str!("../../resources/launchd.plist.tmpl"),
-        group_name = group_name,
-        service_id = clash_verge_service_ipc::MACOS_SERVICE_ID,
-        app_bundle_id = clash_verge_service_ipc::MACOS_APP_BUNDLE_ID,
-        service_binary = target_binary_path.to_string_lossy(),
-    );
-    let info_plist_content = format!(
-        include_str!("../../resources/info.plist.tmpl"),
-        display_name = clash_verge_service_ipc::SERVICE_DISPLAY_NAME,
-        service_id = clash_verge_service_ipc::MACOS_SERVICE_ID,
-    );
-    let plist_path = plist_file.to_string_lossy().into_owned();
-
-    if launchd_install_plan == LaunchdInstallPlan::Bootout {
-        // A loaded job may have lost its plist; only the label still reaches it.
-        run_command("launchctl", &["bootout", &launchd_service_target()], debug)?;
-    }
-    shared::repair_active_owner_state()?;
-    // Staged where the service is already down, so a core it was running no longer holds its file.
-    install_service_cores(&options.cores)?;
-    publish_staged_binary(&staged, &target_binary_path)?;
-    std::fs::write(&info_plist_path, info_plist_content)
-        .with_context(|| format!("failed to write Info.plist {info_plist_path:?}"))?;
-    File::create(&plist_file)
-        .and_then(|mut file| file.write_all(launchd_plist_content.as_bytes()))
-        .map_err(|e| anyhow::anyhow!("Failed to write plist file: {}", e))?;
-
-    set_macos_permissions(&plist_file, 0o644)?;
-    set_macos_owner(&plist_file)?;
-    set_macos_permissions(&target_binary_path, 0o544)?;
-    set_macos_owner(&target_binary_path)?;
-    set_macos_permissions(&bundle_path, 0o755)?;
-    set_macos_owner_recursive(&bundle_path)?;
-
-    let launchd_target = launchd_service_target();
-    run_command("launchctl", &["enable", &launchd_target], debug)?;
-    run_command("launchctl", &["bootstrap", "system", &plist_path], debug)?;
-    run_command(
-        "launchctl",
-        &["start", clash_verge_service_ipc::MACOS_SERVICE_ID],
-        debug,
-    )?;
-    wait_for_service_ready()?;
-    // MoonSage：上游这里还会卸掉 Clash Verge 老版的 helper（io.github.clashverge.helper）；那是 Clash Verge 的东西，我们不碰
-
-    Ok(())
+    let code = unix_update::install()?;
+    std::process::exit(code)
 }
 
 #[cfg(target_os = "linux")]
 fn main() -> Result<(), Error> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("--linux-recover")) {
+        return unix_update::linux::recover();
+    }
+    if current::check_linux()? {
+        return Ok(());
+    }
     if clash_verge_service_ipc::management::prepare_install_if_requested()? {
         return Ok(());
     }
@@ -835,40 +823,28 @@ fn main() -> Result<(), Error> {
     let mut options = parse_install_arguments(std::env::args_os().skip(1))?;
     let _gate = enter_repair_gate()?;
     prepare_requested_cores(&mut options.cores)?;
+    let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
+    let target = install_dir.join(clash_verge_service_ipc::SERVICE_BINARY);
+    if target.try_exists()? {
+        return unix_update::linux::install(options);
+    }
     if !options.install_service {
         return install_service_cores(&options.cores);
     }
     let group = resolve_service_group_name()?;
     let debug = options.debug;
     let source = bundled_service_binary()?;
-    let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
-    let target = install_dir.join(clash_verge_service_ipc::SERVICE_BINARY);
-    let staged = stage_binary(&source, &target)?;
     let unit_name = format!("{}.service", clash_verge_service_ipc::SERVICE_SLUG);
     let unit_path = PathBuf::from("/etc/systemd/system").join(&unit_name);
-
+    let unit_file_content = current::unit(&target, &group);
+    let staged = stage_binary(&source, &target)?;
     let _ = run_command("systemctl", &["stop", &unit_name], debug);
     shared::repair_active_owner_state()?;
     // Staged where the service is already down, so a core it was running no longer holds its file.
     install_service_cores(&options.cores)?;
     publish_staged_binary(&staged, &target)?;
 
-    let unit_file_content = format!(
-        include_str!("../../resources/systemd_service_unit.tmpl"),
-        exec_start = target.to_string_lossy(),
-        group = group,
-        runtime_directory = clash_verge_service_ipc::SERVICE_SLUG,
-    );
-
-    let mut unit_file =
-        File::create(&unit_path).with_context(|| format!("failed to create systemd unit {unit_path:?}"))?;
-    unit_file
-        .write_all(unit_file_content.as_bytes())
-        .with_context(|| format!("failed to write systemd unit {unit_path:?}"))?;
-    unit_file
-        .sync_all()
-        .with_context(|| format!("failed to sync systemd unit {unit_path:?}"))?;
-
+    publish_unit_file(&unit_path, &unit_file_content)?;
     run_command("systemctl", &["daemon-reload"], debug)?;
     run_command("systemctl", &["enable", &unit_name], debug)?;
     run_command("systemctl", &["start", &unit_name], debug)?;
@@ -878,123 +854,102 @@ fn main() -> Result<(), Error> {
 }
 
 #[cfg(windows)]
-fn main() -> anyhow::Result<()> {
-    use platform_lib::{
-        Error as WindowsServiceError,
-        service::{ServiceAccess, ServiceErrorControl, ServiceInfo, ServiceStartType, ServiceState, ServiceType},
-        service_manager::{ServiceManager, ServiceManagerAccess},
-    };
-    use std::ffi::{OsStr, OsString};
-    use std::{thread, time::Duration};
-
-    if clash_verge_service_ipc::management::prepare_install_if_requested()? {
-        return Ok(());
-    }
-    if run_maintenance_if_requested()? {
-        return Ok(());
-    }
-    let mut options = parse_install_arguments(std::env::args_os().skip(1))?;
-    let _gate = enter_repair_gate()?;
-    prepare_requested_cores(&mut options.cores)?;
-    if !options.install_service {
-        return install_service_cores(&options.cores);
-    }
-    if options.debug {
-        println!(
-            "Installing service with {} explicitly requested cores",
-            options.cores.len()
-        );
-    }
-    let source = bundled_service_binary()?;
-    let install_dir = clash_verge_service_ipc::prepare_service_install_directory()?;
-    let target = install_dir.join(format!("{}.exe", clash_verge_service_ipc::SERVICE_BINARY));
-    let staged = stage_binary(&source, &target)?;
-
-    let manager_access = ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE;
-    let service_manager = ServiceManager::local_computer(None::<&str>, manager_access)?;
+fn windows_info(target: &Path) -> platform_lib::service::ServiceInfo {
+    use platform_lib::service::{ServiceErrorControl, ServiceInfo, ServiceStartType, ServiceType};
+    use std::ffi::OsString;
     let start_type = if cfg!(feature = "development-channel") {
         ServiceStartType::OnDemand
     } else {
         ServiceStartType::AutoStart
     };
-    let service_info = ServiceInfo {
+    ServiceInfo {
         name: OsString::from(clash_verge_service_ipc::WINDOWS_SERVICE_NAME),
         display_name: OsString::from(clash_verge_service_ipc::SERVICE_DISPLAY_NAME),
         service_type: ServiceType::OWN_PROCESS,
         start_type,
         error_control: ServiceErrorControl::Normal,
-        executable_path: target.clone(),
+        executable_path: target.to_owned(),
         launch_arguments: vec![],
         dependencies: vec![],
         account_name: None,
         account_password: None,
-    };
+    }
+}
 
-    let service_access = ServiceAccess::QUERY_STATUS
-        | ServiceAccess::QUERY_CONFIG
-        | ServiceAccess::START
-        | ServiceAccess::STOP
-        | ServiceAccess::CHANGE_CONFIG;
+#[cfg(windows)]
+fn main() -> anyhow::Result<()> {
+    use platform_lib::{
+        Error as WindowsServiceError,
+        service::{ServiceAccess, ServiceState},
+        service_manager::{ServiceManager, ServiceManagerAccess},
+    };
+    use std::ffi::OsStr;
+
+    if std::env::args_os().nth(1).as_deref() == Some(OsStr::new("--component-worker")) {
+        return win_update::worker();
+    }
+    if clash_verge_service_ipc::management::prepare_install_if_requested()? || run_maintenance_if_requested()? {
+        return Ok(());
+    }
+    let mut options = parse_install_arguments(std::env::args_os().skip(1))?;
+    let gate = enter_repair_gate()?;
+    let layout = win_update::Layout::new()?;
+    layout.idle()?;
+    prepare_requested_cores(&mut options.cores)?;
+    if options.cores.is_empty() {
+        options.cores = bundled_core_requests()?;
+    }
+    if options.debug {
+        println!("Installing service with {} cores", options.cores.len())
+    }
+    let target = layout.target.clone();
+    let service_info = windows_info(&target);
+    let manager_access = ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE;
+    let service_manager = ServiceManager::local_computer(None::<&str>, manager_access)?;
+    let service_access = ServiceAccess::QUERY_STATUS | ServiceAccess::QUERY_CONFIG | ServiceAccess::START;
     match service_manager.open_service(clash_verge_service_ipc::WINDOWS_SERVICE_NAME, service_access) {
         Ok(service) => {
-            const ERROR_SERVICE_NOT_ACTIVE: i32 = 1062;
             let status = service.query_status()?;
+            let matches = windows_config_matches(&service, &service_info)?;
+            if options.install_service && status.current_state == ServiceState::Stopped {
+                shared::repair_active_owner_state()?;
+            }
             if options.ensure_service
+                && matches
                 && status.current_state == ServiceState::Stopped
-                && service
-                    .query_config()?
-                    .executable_path
-                    .to_string_lossy()
-                    .trim_matches('"')
-                    == target.to_string_lossy()
-                && installed_payload_matches(
-                    &source,
-                    &target,
-                    &options.cores,
-                    &clash_verge_service_ipc::service_paths()?.core_dir(),
-                )?
+                && installed_payload_matches(&bundled_service_binary()?, &target, &options.cores, &layout.cores)?
             {
                 service.start(&Vec::<&OsStr>::new())?;
-                wait_for_service_ready()?;
-                remove_ordinary_file_if_exists(&staged)?;
-                return Ok(());
+                return wait_for_service_ready();
             }
-            if status.current_state != ServiceState::Stopped {
-                if let Err(error) = service.stop()
-                    && !matches!(
-                        &error,
-                        WindowsServiceError::Winapi(error)
-                            if error.raw_os_error() == Some(ERROR_SERVICE_NOT_ACTIVE)
-                    )
-                {
-                    return Err(error.into());
-                }
-                for _ in 0..200 {
-                    if service.query_status()?.current_state == ServiceState::Stopped {
-                        break;
-                    }
-                    thread::sleep(Duration::from_millis(100));
-                }
-                if service.query_status()?.current_state != ServiceState::Stopped {
-                    bail!("timed out waiting for service to stop before replacement");
-                }
+            if !options.install_service && status.current_state == ServiceState::Stopped {
+                return install_service_cores(&options.cores);
             }
-
-            // Staged where the service is already down, so a core it was running no longer holds
-            // its file open.
-            shared::repair_active_owner_state()?;
+            if target.try_exists()? {
+                return win_update::submit(
+                    &layout,
+                    options,
+                    gate,
+                    matches && status.current_state == ServiceState::Running,
+                );
+            }
+            if !options.install_service || status.current_state != ServiceState::Stopped {
+                bail!("cannot repair a missing active service executable");
+            }
+            let staged = stage_binary(&bundled_service_binary()?, &target)?;
             install_service_cores(&options.cores)?;
             publish_staged_binary(&staged, &target)?;
-            service.change_config(&service_info)?;
-            configure_windows_service_recovery(&service)?;
-            service.start(&Vec::<&OsStr>::new())?;
-            wait_for_service_ready()?;
-            return Ok(());
+            win_update::start(&service_manager, &target)?;
+            return wait_for_service_ready();
         }
         Err(WindowsServiceError::Winapi(error)) if error.raw_os_error() == Some(1060) => {}
         Err(error) => return Err(error.into()),
     }
-
+    if !options.install_service {
+        return install_service_cores(&options.cores);
+    }
+    let source = bundled_service_binary()?;
+    let staged = stage_binary(&source, &target)?;
     shared::repair_active_owner_state()?;
     install_service_cores(&options.cores)?;
     publish_staged_binary(&staged, &target)?;
@@ -1013,7 +968,31 @@ fn main() -> anyhow::Result<()> {
 }
 
 #[cfg(windows)]
-fn configure_windows_service_recovery(service: &platform_lib::service::Service) -> platform_lib::Result<()> {
+fn windows_config_matches(
+    service: &platform_lib::service::Service,
+    want: &platform_lib::service::ServiceInfo,
+) -> platform_lib::Result<bool> {
+    let config = service.query_config()?;
+    let recovery = service.get_failure_actions()?;
+    let expected = windows_recovery();
+    Ok(
+        config.executable_path.to_string_lossy().trim_matches('"') == want.executable_path.to_string_lossy()
+            && config.service_type == want.service_type
+            && config.start_type == want.start_type
+            && !clash_verge_service_ipc::management::windows_delayed_start(service)?
+            && config.error_control == want.error_control
+            && config.dependencies.is_empty()
+            && config
+                .account_name
+                .is_some_and(|s| s.eq_ignore_ascii_case("LocalSystem"))
+            && recovery.actions == expected.actions
+            && recovery.reset_period == expected.reset_period
+            && service.get_failure_actions_on_non_crash_failures()?,
+    )
+}
+
+#[cfg(windows)]
+fn windows_recovery() -> platform_lib::service::ServiceFailureActions {
     use platform_lib::service::{ServiceAction, ServiceActionType, ServiceFailureActions, ServiceFailureResetPeriod};
     use std::time::Duration;
 
@@ -1025,12 +1004,20 @@ fn configure_windows_service_recovery(service: &platform_lib::service::Service) 
         })
         .collect();
 
-    service.update_failure_actions(ServiceFailureActions {
+    ServiceFailureActions {
         reset_period: ServiceFailureResetPeriod::After(Duration::from_secs(24 * 60 * 60)),
         reboot_msg: None,
         command: None,
         actions: Some(actions),
-    })?;
+    }
+}
+
+#[cfg(windows)]
+fn configure_windows_service_recovery(service: &platform_lib::service::Service) -> platform_lib::Result<()> {
+    if !cfg!(feature = "development-channel") {
+        service.set_delayed_auto_start(false)?;
+    }
+    service.update_failure_actions(windows_recovery())?;
     service.set_failure_actions_on_non_crash_failures(true)?;
 
     Ok(())
@@ -1041,13 +1028,33 @@ mod install_core_tests {
     use super::install_core;
     use std::path::PathBuf;
 
-    fn scratch(label: &str) -> anyhow::Result<PathBuf> {
+    pub(super) fn scratch(label: &str) -> anyhow::Result<PathBuf> {
         let timestamp = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)?
             .as_nanos();
         let root = std::env::temp_dir().join(format!("install-core-{label}-{}-{timestamp}", std::process::id()));
         std::fs::create_dir_all(root.join("cores"))?;
         Ok(root)
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn replacing_unit_files_breaks_hard_links() -> anyhow::Result<()> {
+        use std::os::unix::fs::MetadataExt as _;
+        let root = scratch("unit files")?;
+        for name in ["Info.plist", "service.plist", "moonsage.service"] {
+            let path = root.join(name);
+            let sibling = path.with_added_extension("original");
+            std::fs::write(&sibling, "original")?;
+            std::fs::hard_link(&sibling, &path)?;
+            super::publish_unit_file(&path, "updated")?;
+            assert_eq!(std::fs::metadata(&path)?.nlink(), 1);
+            assert_eq!(std::fs::metadata(&path)?.mode() & 0o7777, 0o644);
+            assert_eq!(std::fs::read_to_string(&path)?, "updated");
+            assert_eq!(std::fs::read_to_string(&sibling)?, "original");
+        }
+        std::fs::remove_dir_all(root)?;
+        Ok(())
     }
 
     fn combined_options(sources: &[PathBuf]) -> anyhow::Result<super::InstallOptions> {

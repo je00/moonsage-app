@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Es necesario actualizar el servicio en segundo plano",
+    "available": "Hay una actualización de los componentes en segundo plano. La conexión se interrumpirá alrededor de 1 segundo.",
+    "apply": "Actualizar ahora",
+    "later": "Más tarde"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "Este código QR contiene el código de registro.",
     "secretCode": "Mantén en secreto el código de registro y el código QR incluso después del emparejamiento. Escanéalo en persona o pégalo directamente en tu panel o sesión SSH. Evita las capturas y el envío por chat.",
     "startOffline": "Emparejar sin conexión",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "Si solo se actualiza la aplicación y el servicio en segundo plano lo permite, las conexiones del proxy se mantienen al reiniciar. Para reemplazar la aplicación manualmente, elige «Salir y mantener la conexión» en la bandeja.",
     "mirror": "Espejo de actualizaciones",
     "mirrorTip": "Opcional, para redes que no llegan a GitHub: una URL base https con los mismos archivos que la versión de GitHub (incluido latest.json). Se prueba primero y después GitHub; la firma de las actualizaciones se verifica siempre.",
     "mirrorInvalid": "El espejo debe empezar por https:// y no puede contener ?, # ni credenciales"

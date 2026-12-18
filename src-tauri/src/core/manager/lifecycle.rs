@@ -542,7 +542,7 @@ impl CoreManager {
             proxy_control::stop_guard,
             proxy_control::clear,
             || self.stop_core_unprepared_inner(),
-            || self.start_core_by_service_with_config(config_file),
+            || async { self.start_core_by_service_with_config(config_file).await.map(drop) },
             || {
                 matches!(*self.get_running_mode(), RunningMode::Service)
                     && self.current_core_readiness_generation().is_some()
@@ -640,8 +640,21 @@ impl CoreManager {
         tracing::Span::current().record("decision", tracing::field::debug(&startup));
         if matches!(startup, StartupDecision::Wait) {
             self.rollback_failed_start().await;
+            if matches!(
+                crate::core::runstate::RUN_STATE.state().health,
+                crate::core::runstate::ServiceHealth::VersionMismatch
+            ) {
+                logging!(
+                    warn,
+                    Type::Service,
+                    "{}",
+                    crate::moonsage::tray_text::Text::plain("moonsage.serviceUpdate.required").render()
+                );
+            }
             #[cfg(target_os = "macos")]
-            crate::utils::resolve::dns::sync_public_dns().await;
+            if !crate::moonsage::exit_fallback::service_core_busy().await {
+                crate::utils::resolve::dns::sync_public_dns().await;
+            }
             #[cfg(target_os = "windows")]
             self.try_sidecar_after_service_unavailable().await?;
             return Ok(());

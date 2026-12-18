@@ -4,6 +4,7 @@
 #   macos  scripts/moonsage-check.sh --all（前端各项、Rust fmt/clippy/单元题、特权服务 crate、前端绑定）；
 #          脚本里送 WSL 检查机的 Linux 段在这里连不上、写「没跑」不挡，由下面的 linux 补上
 #   linux  scripts/moonsage-check-linux.sh：x86_64 Linux 目标的 clippy 和单元题（mac 上交叉编不了）
+#   windows  x86_64 Windows 目标的 clippy 和单元题（mac 上交叉编不了）
 # 要整个历史和上游标签：MOONSAGE-CHANGES.md 的题按最近的上游标签 v* 比。
 name: ci
 
@@ -60,3 +61,46 @@ jobs:
           mkdir -p "$tree"
           git archive HEAD | tar -x -C "$tree"
           bash "$tree/scripts/moonsage-check-linux.sh" "$tree" 1
+
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    env:
+      HUSKY: "0"
+    steps:
+      # 单元题读仓库里的文本样本和源码，按 LF 检出（与本地检查一致）
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust 工具链（rust-toolchain.toml 钉的）
+        run: rustup toolchain install
+      # tauri 的构建脚本要 externalBin、resources、frontendDist 在：放占位，不下载
+      - name: 构建脚本要的占位
+        run: |
+          mkdir -p src-tauri/sidecar src-tauri/resources dist
+          echo '<!doctype html>' >dist/index.html
+          : >src-tauri/sidecar/verge-mihomo-x86_64-pc-windows-msvc.exe
+      - name: clippy 正式特性
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --keep-going -- -D warnings
+      - name: clippy 全部特性（含 moonsage-e2e）
+        if: ${{ !cancelled() }}
+        working-directory: src-tauri
+        run: cargo clippy --all-targets --all-features --keep-going -- -D warnings
+      # 测试程序要嵌 Common Controls 6 的清单才起得来（0xC0000139），build.rs 只在 clippy 特性下嵌
+      - name: cargo test --lib
+        if: ${{ !cancelled() }}
+        working-directory: src-tauri
+        run: cargo test --lib --all-features
+      - name: 特权服务 clippy 正式通道
+        if: ${{ !cancelled() }}
+        working-directory: crates/clash-verge-service-ipc
+        run: cargo clippy --all-targets --features client,standalone,test,response -- -D warnings
+      - name: 特权服务 cargo test 正式通道
+        if: ${{ !cancelled() }}
+        working-directory: crates/clash-verge-service-ipc
+        run: cargo test --lib --features client,standalone,test,response

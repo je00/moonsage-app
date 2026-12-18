@@ -28,6 +28,56 @@ use tauri_plugin_deep_link::DeepLinkExt as _;
 
 pub static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 
+#[cfg(target_os = "macos")]
+mod macos_power {
+    use objc2::{ClassType as _, define_class, msg_send, rc::Retained, sel};
+    use objc2_app_kit::{NSWorkspace, NSWorkspaceWillPowerOffNotification};
+    use objc2_foundation::{NSAppleEventDescriptor, NSAppleEventManager, NSNotification, NSObject};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static POWERING_OFF: AtomicBool = AtomicBool::new(false);
+
+    define_class!(
+        #[unsafe(super(NSObject))]
+        #[name = "MoonSagePowerObserver"]
+        struct PowerObserver;
+
+        impl PowerObserver {
+            #[unsafe(method(willPowerOff:))]
+            fn will_power_off(_notification: &NSNotification) {
+                // RunEvent::Exit is too late to read kAEQuitReason. Logout also posts this notification.
+                let Some(event) = NSAppleEventManager::sharedAppleEventManager().currentAppleEvent() else {
+                    return;
+                };
+                let reason: Option<Retained<NSAppleEventDescriptor>> =
+                    unsafe { msg_send![&*event, attributeDescriptorForKeyword: u32::from_be_bytes(*b"why?")] };
+                POWERING_OFF.store(
+                    reason.is_some_and(|why| matches!(&why.typeCodeValue().to_be_bytes(), b"shut" | b"rest")),
+                    Ordering::Relaxed,
+                );
+            }
+        }
+    );
+
+    pub fn observe() {
+        // The class object lives for the entire process and implements the notification selector.
+        unsafe {
+            NSWorkspace::sharedWorkspace()
+                .notificationCenter()
+                .addObserver_selector_name_object(
+                    PowerObserver::class().as_ref(),
+                    sel!(willPowerOff:),
+                    Some(NSWorkspaceWillPowerOffNotification),
+                    None,
+                );
+        }
+    }
+
+    pub fn powering_off() -> bool {
+        POWERING_OFF.load(Ordering::Relaxed)
+    }
+}
+
 /// Application initialization helper functions
 mod app_init {
     use super::*;
@@ -168,6 +218,10 @@ pub fn run() -> std::process::ExitCode {
         return std::process::ExitCode::SUCCESS;
     }
 
+    if let Some(exit) = moonsage::pac_handoff::run_helper() {
+        return exit;
+    }
+
     // Runs before the singleton check, which is the first thing to open a file in that directory.
     #[cfg(windows)]
     if let Err(error) =
@@ -238,6 +292,8 @@ pub fn run() -> std::process::ExitCode {
             if let Err(panic) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 resolve::resolve_setup_async();
                 resolve::resolve_setup_sync();
+                #[cfg(all(target_os = "macos", feature = "moonsage-e2e"))]
+                moonsage::window_probe::start(app.handle().clone());
                 #[cfg(target_os = "linux")]
                 resolve::init_signal();
             })) {
@@ -374,6 +430,8 @@ pub fn run() -> std::process::ExitCode {
         std::process::exit(1);
     });
 
+    #[cfg(target_os = "macos")]
+    macos_power::observe();
     app.run(|app_handle, e| match e {
         tauri::RunEvent::Ready | tauri::RunEvent::Resumed => {
             if core::handle::Handle::global().is_exiting() {
@@ -424,6 +482,12 @@ pub fn run() -> std::process::ExitCode {
             }
         }
         tauri::RunEvent::WindowEvent { label, event, .. } if label == "main" => match event {
+            #[cfg(target_os = "windows")]
+            tauri::WindowEvent::ThemeChanged(theme) => {
+                if let Some(window) = app_handle.get_webview_window("main") {
+                    clash_verge_logging::logging_error!(Type::Window, moonsage::window_theme::apply(&window, theme));
+                }
+            }
             tauri::WindowEvent::CloseRequested { .. } => {
                 event_handlers::handle_window_close(&event);
             }

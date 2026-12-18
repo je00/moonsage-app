@@ -357,6 +357,9 @@ export function UpdateViewer({ ref }: { ref?: Ref<DialogRef> }) {
       }}
       onOk={onUpdate}
     >
+      <Box sx={{ mb: 1.5, fontSize: 14, color: 'text.secondary' }}>
+        {t('moonsage.update.handoff')}
+      </Box>
       <Box
         sx={{
           flex: 1,

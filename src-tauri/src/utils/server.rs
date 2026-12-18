@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU16, Ordering};
 use std::time::Duration;
 use tokio::sync::oneshot;
 use warp::Filter as _;
@@ -31,10 +31,12 @@ struct QueryParam {
 struct InstanceRecord {
     port: u16,
     token: String,
+    pac_port: Option<u16>,
 }
 
 static SHUTDOWN_SENDER: OnceLock<Mutex<Option<oneshot::Sender<()>>>> = OnceLock::new();
 static EMBEDDED_PORT: OnceLock<u16> = OnceLock::new();
+static PAC_PORT: AtomicU16 = AtomicU16::new(0);
 // MoonSage（Z8j）：上次运行记在实例记录里的口（这次启动改写记录之前读到的），启动收尾认上次留下的 PAC 用
 static PREVIOUS_EMBEDDED_PORT: OnceLock<u16> = OnceLock::new();
 static INSTANCE_LOCK: OnceLock<std::fs::File> = OnceLock::new();
@@ -85,8 +87,10 @@ pub async fn check_singleton() -> Result<SingletonDisposition> {
         }
     }
 
-    let preferred = read_instance_record(&record_path).ok().map(|record| record.port);
-    if let Some(port) = preferred {
+    let previous = read_instance_record(&record_path).ok();
+    let preferred = previous.as_ref().map(|record| record.port);
+    let pac_port = previous.and_then(|record| record.pac_port);
+    if let Some(port) = pac_port.or(preferred) {
         let _ = PREVIOUS_EMBEDDED_PORT.set(port);
     }
     let listener = bind_primary_listener(preferred)
@@ -99,6 +103,7 @@ pub async fn check_singleton() -> Result<SingletonDisposition> {
     let record = InstanceRecord {
         port,
         token: random_token().context("failed to generate singleton instance token")?,
+        pac_port,
     };
     write_instance_record(&record_path, &record).context("failed to persist singleton instance record")?;
     INSTANCE_LOCK
@@ -268,10 +273,32 @@ pub fn embed_server() {
 }
 
 pub fn embedded_server_port() -> Result<u16> {
+    match PAC_PORT.load(Ordering::Acquire) {
+        0 => primary_port(),
+        port => Ok(port),
+    }
+}
+
+pub(crate) fn primary_port() -> Result<u16> {
     EMBEDDED_PORT
         .get()
         .copied()
         .context("embedded server port is not initialized")
+}
+
+pub(crate) fn recorded_pac_port() -> Result<Option<u16>> {
+    Ok(read_instance_record(&instance_record_path()?)?.pac_port)
+}
+
+pub(crate) fn publish_pac_port(port: Option<u16>) -> Result<()> {
+    let path = instance_record_path()?;
+    let mut record = read_instance_record(&path)?;
+    if record.pac_port != port {
+        record.pac_port = port;
+        write_instance_record(&path, &record)?;
+    }
+    PAC_PORT.store(port.unwrap_or(0), Ordering::Release);
+    Ok(())
 }
 
 /// MoonSage（Z8j）：上次运行的本机内嵌服务口（PAC 在它上面），这次启动改写实例记录之前读到的。
@@ -292,7 +319,7 @@ fn instance_record_path() -> Result<PathBuf> {
     Ok(dirs::preinit_app_data_dir()?.join(INSTANCE_RECORD_FILE))
 }
 
-fn open_instance_lock(path: &Path) -> Result<std::fs::File> {
+pub(crate) fn open_instance_lock(path: &Path) -> Result<std::fs::File> {
     let parent = path.parent().context("singleton lock has no parent")?;
     std::fs::create_dir_all(parent)?;
     #[cfg(windows)]

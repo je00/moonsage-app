@@ -1,42 +1,27 @@
-pub fn build_window_initial_script(initial_theme_mode: &str, dark_background: &str, light_background: &str) -> String {
+use crate::moonsage::window_theme::{DARK_CARD, DARK_TEXT, LIGHT_CARD, LIGHT_TEXT};
+
+pub fn build_window_initial_script(initial_theme_mode: &str) -> String {
     let theme_mode = match initial_theme_mode {
         "dark" => "dark",
         "light" => "light",
         _ => "system",
     };
     format!(
-        r#"
+        r##"
     window.__VERGE_INITIAL_THEME_MODE = "{theme_mode}";
-    window.__VERGE_INITIAL_THEME_COLORS = {{
-        darkBg: "{dark_background}",
-        lightBg: "{light_background}",
+    const initialColors = {{
+        darkBg: "#{DARK_CARD:06X}",
+        lightBg: "#{LIGHT_CARD:06X}",
+        darkText: "#{DARK_TEXT:06X}",
+        lightText: "#{LIGHT_TEXT:06X}",
     }};
-{script}
-"#,
-        theme_mode = theme_mode,
-        dark_background = dark_background,
-        light_background = light_background,
-        script = WINDOW_INITIAL_SCRIPT,
+{WINDOW_INITIAL_SCRIPT}
+"##
     )
 }
 
-pub const WINDOW_INITIAL_SCRIPT: &str = r##"
+const WINDOW_INITIAL_SCRIPT: &str = r#"
     console.log('[Tauri] 窗口初始化脚本开始执行');
-
-    const initialColors = (() => {
-        try {
-            const colors = window.__VERGE_INITIAL_THEME_COLORS;
-            if (colors && typeof colors === "object") {
-                const { darkBg, lightBg } = colors;
-                if (typeof darkBg === "string" && typeof lightBg === "string") {
-                    return { darkBg, lightBg };
-                }
-            }
-        } catch (error) {
-            console.warn("[Tauri] 读取初始主题颜色失败:", error);
-        }
-        return { darkBg: "#2E303D", lightBg: "#F5F5F5" };
-    })();
 
     const prefersDark = (() => {
         try {
@@ -62,7 +47,7 @@ pub const WINDOW_INITIAL_SCRIPT: &str = r##"
         const isDark = theme === "dark";
         const root = document.documentElement;
         const bgColor = isDark ? initialColors.darkBg : initialColors.lightBg;
-        const textColor = isDark ? "#ffffff" : "#333";
+        const textColor = isDark ? initialColors.darkText : initialColors.lightText;
         if (root) {
             root.dataset.theme = theme;
             root.style.setProperty("--bg-color", bgColor);
@@ -90,4 +75,4 @@ pub const WINDOW_INITIAL_SCRIPT: &str = r##"
     applyInitialTheme(initialTheme);
 
     console.log('[Tauri] 窗口初始化脚本执行完成');
-"##;
+"#;

@@ -13,13 +13,7 @@ import {
   Typography,
 } from '@mui/material'
 import { useLockFn } from 'ahooks'
-import {
-  forwardRef,
-  useEffect,
-  useImperativeHandle,
-  useMemo,
-  useState,
-} from 'react'
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import {
@@ -35,11 +29,7 @@ import { useDisplayedMixedPort } from '@/hooks/use-displayed-mixed-port'
 import { useSystemProxyState } from '@/hooks/use-system-proxy-state'
 import { useVerge } from '@/hooks/use-verge'
 import { useSystemData } from '@/providers/app-data-context'
-import {
-  getEmbeddedServerPort,
-  getNetworkInterfacesInfo,
-  getSystemHostname,
-} from '@/services/cmds'
+import { getNetworkInterfacesInfo, getSystemHostname } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
 import { debugLog } from '@/utils/debug'
 import getSystem from '@/utils/get-system'
@@ -101,8 +91,11 @@ export const SysproxyViewer = forwardRef<DialogRef>((props, ref) => {
   const { verge, patchVerge, mutateVerge } = useVerge()
   const [hostOptions, setHostOptions] = useState<string[]>([])
 
-  const { indicator: isProxyReallyEnabled, invalidateProxyState } =
-    useSystemProxyState()
+  const {
+    indicator: isProxyReallyEnabled,
+    invalidateProxyState,
+    pacUrl,
+  } = useSystemProxyState()
 
   const {
     enable_system_proxy: enabled,
@@ -126,13 +119,6 @@ export const SysproxyViewer = forwardRef<DialogRef>((props, ref) => {
     pac_content: pac_file_content ?? DEFAULT_PAC,
     proxy_host: proxy_host ?? '127.0.0.1',
   })
-  const [embeddedServerPort, setEmbeddedServerPort] = useState<number | null>(
-    null,
-  )
-
-  useEffect(() => {
-    getEmbeddedServerPort().then(setEmbeddedServerPort).catch(console.error)
-  }, [])
 
   const separator = useMemo(() => (isWindows ? ';' : ','), [isWindows])
 
@@ -159,12 +145,6 @@ export const SysproxyViewer = forwardRef<DialogRef>((props, ref) => {
       return systemProxyAddress
     }
   }, [value.pac, value.proxy_host, displayedMixedPort, systemProxyAddress])
-  const getCurrentPacUrl = useMemo(() => {
-    const host = value.proxy_host || '127.0.0.1'
-    return embeddedServerPort
-      ? `http://${host}:${embeddedServerPort}/commands/pac`
-      : '-'
-  }, [embeddedServerPort, value.proxy_host])
 
   const bypassError =
     value.enable_bypass_check &&
@@ -398,9 +378,7 @@ export const SysproxyViewer = forwardRef<DialogRef>((props, ref) => {
               <Typography className="label">
                 {t('settings.modals.sysproxy.fields.pacUrl')}
               </Typography>
-              <Typography className="value">
-                {getCurrentPacUrl || '-'}
-              </Typography>
+              <Typography className="value">{pacUrl || '-'}</Typography>
             </FlexBox>
           )}
         </BaseFieldset>

@@ -44,6 +44,8 @@ pub struct Snapshot {
     pub status: Option<Status>,
     pub error: Option<ErrorView>,
     pub tray: TrayState,
+    /// 有可选更新时，标识本次内核启动。更新完成后旧提示随内核失效。
+    pub service_update: Option<String>,
     /// 问的时刻，毫秒
     pub at: f64,
 }
@@ -62,13 +64,16 @@ fn snapshot_empty() -> Snapshot {
         status: None,
         error: None,
         tray: TrayState::Down,
+        service_update: None,
         at: now_ms(),
     }
 }
 
 /// 最新一份；还没问过时是「断开、没有现状」。
 pub fn snapshot() -> Snapshot {
-    LATEST.read().clone().unwrap_or_else(snapshot_empty)
+    let mut snap = LATEST.read().clone().unwrap_or_else(snapshot_empty);
+    snap.service_update = super::service_update::current();
+    snap
 }
 
 /// 托盘该画的状态和这一帧（切换中交替用）。
@@ -210,6 +215,7 @@ async fn poll_once(tracker: &mut Tracker) -> Snapshot {
             status: Some(s),
             error: None,
             tray,
+            service_update: None,
             at,
         },
         // 连不上只有一次（托盘还没变灰）：前端也先留着上一份，和托盘一致
@@ -222,6 +228,7 @@ async fn poll_once(tracker: &mut Tracker) -> Snapshot {
             status: None,
             error: Some(ErrorView::from(&e)),
             tray,
+            service_update: None,
             at,
         },
     };

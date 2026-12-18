@@ -22,6 +22,11 @@ use {
 #[cfg(not(windows))]
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> Result<()> {
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("-version")) {
+        println!("{}", clash_verge_service_ipc::VERSION);
+        return Ok(());
+    }
     set_secure_process_umask();
     init_service_logging();
     let result = run_standalone().await;
@@ -42,6 +47,10 @@ fn set_secure_process_umask() {
 /// Runs as a Windows service when possible, otherwise standalone.
 #[cfg(windows)]
 fn main() -> Result<()> {
+    if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("-version")) {
+        println!("{}", clash_verge_service_ipc::VERSION);
+        return Ok(());
+    }
     init_service_logging();
     if service_dispatcher::start(clash_verge_service_ipc::WINDOWS_SERVICE_NAME, ffi_service_main).is_err() {
         info!("Not running as a service, starting in standalone mode.");

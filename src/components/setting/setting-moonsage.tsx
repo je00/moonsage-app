@@ -22,6 +22,7 @@ import {
   switchConfirm,
 } from '@/components/moonsage/moonsage-view'
 import { IS_LINUX, IS_WINDOWS } from '@/components/moonsage/os'
+import { ServiceUpdateNotice } from '@/components/moonsage/service-update-notice'
 import { useClashVergeOffer } from '@/hooks/use-clash-verge-offer'
 import { useIntranetStatus } from '@/hooks/use-intranet-status'
 import { useMoonsageConfig } from '@/hooks/use-moonsage-config'
@@ -103,6 +104,7 @@ const SettingMoonsage = () => {
 
   return (
     <SettingList title={t('moonsage.config.title')}>
+      <ServiceUpdateNotice inline />
       {needsEnroll(snapshot) && (
         // 没装服务、待登记（Z8e）：进首次运行向导
         <SettingItem

@@ -56,6 +56,10 @@ impl ProtocolInfo {
             && client.revision >= self.min_client_revision
     }
 
+    pub const fn supports_reattach(&self) -> bool {
+        self.supports_client(ProtocolVersion::current(), crate::MIN_SERVICE_REVISION_FOR_REATTACH)
+    }
+
     /// Whether this service supports in-place runtime staging.
     /// Unlike `supports_client`, this is a capability gate rather than a compatibility gate.
     pub const fn supports_runtime_staging(&self) -> bool {
@@ -131,6 +135,15 @@ pub struct RuntimeBundle {
     pub core_path: String,
 }
 
+impl RuntimeBundle {
+    pub fn config_sha256(&self) -> String {
+        Sha256::digest(self.yaml.as_bytes())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "mode", rename_all = "snake_case")]
 pub enum MacosProxyConfig {
@@ -145,6 +158,24 @@ pub enum ProxyApplyOutcome {
     NotRequested,
     Applied,
     DirectFallback { message: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReattachRequest {
+    pub proposed_session_token: String,
+    pub core_pid: u32,
+    pub core_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReattachResult {
+    pub session: OwnerSessionHandle,
+    pub core_pid: u32,
+    pub core_ipc_path: String,
+    /// The last configuration the core started with or the owner confirmed loading.
+    pub config_sha256: String,
+    /// If the app died around reload, only a new reload can disambiguate these two digests.
+    pub unconfirmed_config_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -292,6 +323,8 @@ pub struct ServiceStatusSnapshot {
     pub active_generation: Option<u64>,
     pub service_state: ServiceLifecycleState,
     pub core_pid: Option<u32>,
+    #[serde(default)]
+    pub core_sha256: Option<String>,
     pub core_started_at: Option<u64>,
     pub last_core_exit_reason: Option<String>,
     pub restart_count: u32,
@@ -494,6 +527,11 @@ pub struct CoreInspection {
 pub struct InstallationStatus {
     /// Empty when the caller opts out of hashing the service executable.
     pub service_sha256: String,
+    // Older services only inspected the installed paths.
+    #[serde(default)]
+    pub running_service_matches: bool,
+    #[serde(default)]
+    pub running_core_matches: bool,
     pub protocol: ProtocolInfo,
     pub cores: Vec<CoreInspection>,
     /// Global occupancy; deliberately omits other owners' identities and process details.
@@ -502,10 +540,8 @@ pub struct InstallationStatus {
 
 impl InstallationStatus {
     pub fn satisfies(&self, requirements: &[CoreRequirement]) -> bool {
-        self.protocol.build_version == crate::VERSION
-            && self
-                .protocol
-                .supports_client(ProtocolVersion::current(), crate::MIN_REQUIRED_SERVICE_REVISION)
+        self.protocol
+            .supports_client(ProtocolVersion::current(), crate::MIN_REQUIRED_SERVICE_REVISION)
             && !requirements.is_empty()
             && requirements.iter().all(|required| {
                 self.cores

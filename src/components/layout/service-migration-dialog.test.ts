@@ -60,6 +60,16 @@ it.each([
   },
 )
 
+it('names the required background update on protocol mismatch', () => {
+  store.runState = {
+    service: 'versionMismatch',
+    serviceNeedsAttention: true,
+  } as RunState
+  const dialog = ServiceMigrationDialog()
+  expect(dialog.props.open).toBe(true)
+  expect(dialog.props.title).toBe('moonsage.serviceUpdate.required')
+})
+
 it('reports the permission refusal and finishes after installation falls back to Sidecar', async () => {
   store.runState = {
     service: 'notInstalled',

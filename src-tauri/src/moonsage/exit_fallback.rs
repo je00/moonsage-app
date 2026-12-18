@@ -1076,6 +1076,27 @@ fn core_running() -> bool {
     !matches!(*CoreManager::global().get_running_mode(), RunningMode::NotRunning)
 }
 
+/// Wait leaves the app in NotRunning even when the old service still owns a core.
+pub(crate) async fn service_core_busy() -> bool {
+    if let Ok(Ok(status)) = tokio::time::timeout(PLAN_TIMEOUT, clash_verge_service_ipc::inspect_installation(&[])).await
+    {
+        return status.core_busy;
+    }
+
+    // An incompatible service may reject inspection. Only pgrep exit 1 confirms no match.
+    crate::process::AsyncHandler::spawn_blocking(|| {
+        Command::new(Tools::default().pgrep)
+            .arg(format!("^{CORE_PROCESS}"))
+            .stdout(Stdio::null())
+            .status()
+            .ok()
+            .and_then(|status| status.code())
+            != Some(1)
+    })
+    .await
+    .unwrap_or(true)
+}
+
 /// 启动收尾（内核起没起来都过了）时调，上次退出没改回的再改一次（主线 11-18 的「乙」）：
 /// - 内核没在跑、系统代理还是 App 留下的（leftover_proxy）：以当前用户关掉；
 /// - 起来时还有没改回的 DNS 备份、内核又没在跑：还在就改回；
@@ -1097,7 +1118,7 @@ pub async fn clear_startup_leftovers() {
     let clash_verge_running = AsyncHandler::spawn_blocking(super::migrate::clash_verge_running_now)
         .await
         .unwrap_or(true);
-    if clash_verge_running {
+    if clash_verge_running || (!core_running() && service_core_busy().await) {
         remember_borrowed_port(true);
         return;
     }

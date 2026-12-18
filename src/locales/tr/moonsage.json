@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Arka plan hizmeti güncellenmeli",
+    "available": "Arka plan bileşenleri için güncelleme var. Bağlantı yaklaşık 1 saniye kesilecek.",
+    "apply": "Şimdi güncelle",
+    "later": "Daha sonra"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "Bu QR kodu kayıt kodunu içerir.",
     "secretCode": "Kayıt kodunu ve QR kodunu eşleştirmeden sonra da gizli tutun. Yüz yüze tarayın veya doğrudan kendi panelinize ya da SSH oturumunuza yapıştırın. Ekran görüntüsü almayın ve sohbetten paylaşmayın.",
     "startOffline": "Çevrimdışı eşleştir",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "Yalnızca uygulama güncellenirse ve arka plan hizmeti destekliyorsa yeniden başlatma sırasında proxy bağlantıları açık kalır. Uygulamayı elle değiştirmeden önce sistem tepsisinden “Bağlantıyı koruyarak çık” seçeneğini seçin.",
     "mirror": "Güncelleme yansısı",
     "mirrorTip": "İsteğe bağlı, GitHub'a erişemeyen ağlar için: GitHub sürümüyle aynı dosyaları (latest.json dahil) sunan bir https temel adresi. Önce bu denenir, sonra GitHub; güncellemelerin imzası her durumda doğrulanır.",
     "mirrorInvalid": "Güncelleme yansısı https:// ile başlamalı ve ?, # ya da kimlik bilgisi içermemelidir"

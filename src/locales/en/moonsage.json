@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Background service update required",
+    "available": "Background component update available. Your connection will pause for about 1 second.",
+    "apply": "Update now",
+    "later": "Later"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "This QR code contains the registration code.",
     "secretCode": "Keep the registration code and QR code secret even after pairing. Scan in person or paste directly into your own panel or SSH session. Avoid screenshots and chat.",
     "startOffline": "Pair offline",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "When only the app changes, compatible background services keep proxy connections open through the restart. To replace the app manually, choose “Quit and stay connected” in the tray.",
     "mirror": "Update mirror",
     "mirrorTip": "Optional, for networks that cannot reach GitHub: an https base URL serving the same files as the GitHub release (including latest.json). It is tried first, then GitHub; updates are signature-checked either way.",
     "mirrorInvalid": "The update mirror must start with https:// and must not contain ?, # or credentials"

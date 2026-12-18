@@ -57,6 +57,7 @@ interface IntranetStatus {
 
 export interface IntranetSnapshot {
   status: IntranetStatus | null
+  service_update?: string | null
   error: { kind: string; message: string } | null
   tray: TrayState
   at: number

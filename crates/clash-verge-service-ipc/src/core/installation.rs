@@ -35,6 +35,10 @@ pub(super) async fn report(
     core_busy: bool,
 ) -> anyhow::Result<InstallationStatus> {
     anyhow::ensure!(requirements.len() <= 2, "at most two cores can be inspected");
+    let running_core_matches = include_service_digest
+        && super::launch::running_core_matches(requirements, core_busy)
+            .await
+            .unwrap_or(false);
     let requirements = requirements.to_vec();
     tokio::task::spawn_blocking(move || {
         let directory = service_paths()?.core_dir();
@@ -48,12 +52,15 @@ pub(super) async fn report(
                 }
             })
             .collect();
+        let service_sha256 = if include_service_digest {
+            digest(&std::env::current_exe()?)?
+        } else {
+            String::new()
+        };
         Ok(InstallationStatus {
-            service_sha256: if include_service_digest {
-                digest(&std::env::current_exe()?)?
-            } else {
-                String::new()
-            },
+            running_service_matches: include_service_digest && super::launch::matches(&service_sha256),
+            running_core_matches,
+            service_sha256,
             protocol: ProtocolInfo::current(),
             cores,
             core_busy,

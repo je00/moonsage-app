@@ -191,7 +191,11 @@ export const ServiceMigrationDialog = () => {
   return (
     <BaseDialog
       open={open}
-      title={t('layout.components.serviceMigration.title')}
+      title={t(
+        runState?.service === 'versionMismatch'
+          ? 'moonsage.serviceUpdate.required'
+          : 'layout.components.serviceMigration.title',
+      )}
       okBtn={t(
         remedy === 'install'
           ? 'settings.sections.proxyControl.actions.installService'

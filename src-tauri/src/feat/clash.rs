@@ -42,6 +42,9 @@ pub async fn restart_app() {
 
     Config::apply_all_and_save_file().await;
 
+    if crate::moonsage::reattach::handoff(crate::moonsage::reattach::restart_reason()).await {
+        return;
+    }
     let cleanup_result = clean_async().await;
 
     logging!(

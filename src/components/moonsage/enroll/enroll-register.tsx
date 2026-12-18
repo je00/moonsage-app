@@ -36,6 +36,7 @@ import {
   qrValue,
   type EnrollStage,
   type EnrollViewData,
+  type Starting,
 } from './enroll-view'
 
 const INSTALL_COMMAND = 'sudo sh moonsage-install.sh --no-setup'
@@ -86,6 +87,7 @@ interface Props {
   now: number
   onChanged: () => unknown
   onImport: () => void
+  onStarting: Starting
 }
 
 export const EnrollRegister = ({
@@ -95,6 +97,7 @@ export const EnrollRegister = ({
   now,
   onChanged,
   onImport,
+  onStarting,
 }: Props) => {
   const { t } = useTranslation()
   const e = data?.enroll ?? null
@@ -161,6 +164,16 @@ export const EnrollRegister = ({
       </Stack>
     )
   }
+  if (stage === 'starting') {
+    return (
+      <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+        <CircularProgress size={20} />
+        <Typography variant="body2" color="text.secondary">
+          {t('moonsage.enroll.starting')}
+        </Typography>
+      </Stack>
+    )
+  }
   if (stage === 'stopped') {
     return (
       <Alert severity="warning">
@@ -175,7 +188,13 @@ export const EnrollRegister = ({
     )
   }
   if (stage === 'form')
-    return <EnrollForm onChanged={onChanged} onImport={onImport} />
+    return (
+      <EnrollForm
+        onChanged={onChanged}
+        onImport={onImport}
+        onStarting={onStarting}
+      />
+    )
   if (stage === 'error') {
     return (
       <Alert severity="warning">
@@ -392,9 +411,11 @@ const CopyBox = ({ text, label }: { text: string; label?: string }) => {
 const EnrollForm = ({
   onChanged,
   onImport,
+  onStarting,
 }: {
   onChanged: () => unknown
   onImport: () => void
+  onStarting: Starting
 }) => {
   const { t } = useTranslation()
   const [name, setName] = useState('')
@@ -410,10 +431,12 @@ const EnrollForm = ({
   const start = useLockFn((offline: boolean) =>
     privileged(
       () =>
-        moonsageEnrollStart(
-          name.trim(),
-          offline ? null : front.trim(),
-          panel.trim(),
+        onStarting(() =>
+          moonsageEnrollStart(
+            name.trim(),
+            offline ? null : front.trim(),
+            panel.trim(),
+          ),
         ),
       onChanged,
     ),

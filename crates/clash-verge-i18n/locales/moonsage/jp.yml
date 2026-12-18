@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "バックグラウンドサービスの更新が必要です"
+    available: "バックグラウンドコンポーネントを更新できます。接続が約1秒間切れます。"
   tray:
+    quitKeepAlive: "接続を維持して終了"
     ks:
       noProxy: "キルスイッチにはプロキシが必要です"
       proxyRemoved: "キルスイッチは有効です。直接接続するにはオフにしてください。"

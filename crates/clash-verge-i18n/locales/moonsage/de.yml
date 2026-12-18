@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "Hintergrunddienst muss aktualisiert werden"
+    available: "Update für Hintergrundkomponenten verfügbar. Die Verbindung wird etwa 1 Sekunde unterbrochen."
   tray:
+    quitKeepAlive: "Beenden und verbunden bleiben"
     ks:
       noProxy: "Kill-Switch erfordert einen Proxy"
       proxyRemoved: "Kill-Switch aktiv. Für direkten Zugang ausschalten."

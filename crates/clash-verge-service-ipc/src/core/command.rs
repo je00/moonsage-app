@@ -17,10 +17,14 @@ pub enum IpcCommand {
 
     #[strum(serialize = "/clash/start")]
     StartClash,
+    #[strum(serialize = "/clash/reattach")]
+    Reattach,
     #[strum(serialize = "/clash/stop")]
     StopClash,
     #[strum(serialize = "/clash/stage-runtime")]
     StageRuntime,
+    #[strum(serialize = "/clash/confirm-reload")]
+    ConfirmReload,
     #[strum(serialize = "/clash/runtime-file")]
     ReadRuntimeFile,
     #[strum(serialize = "/system-proxy")]

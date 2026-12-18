@@ -5,21 +5,22 @@
 #
 #   bash scripts/moonsage-check-linux.sh <目录> [1：特权服务那个 crate 也查]
 #
-# 每项一行「RESULT 过|红 <秒>s <名字>」给 moonsage-check.sh 收；有红退 1，环境不对退 2。跑完删掉 <目录>（构建目录留着，下次是热的）。
+# 每项一行「RESULT 过|红 <秒>s <名字>」给 moonsage-check.sh 收；有红退 1，环境不对退 2。跑完删掉 <目录>。
+# MOONSAGE_LINUX_TARGET can keep a build outside the archive. Never share it across worktrees.
 # 特权服务有两项依赖普通用户权限的测试，root 检查环境按下方参数跳过。
 set -u
 dir=${1:?用法：moonsage-check-linux.sh <目录> [1]}
 crate=${2:-0}
 [ -f /etc/profile.d/moonsage-build.sh ] && . /etc/profile.d/moonsage-build.sh
 PATH="$HOME/.cargo/bin:$PATH"
-export CARGO_TARGET_DIR="${MOONSAGE_LINUX_TARGET:-$HOME/moonsage-check-target}"
 export HUSKY=0
 T=x86_64-unknown-linux-gnu
 command -v cargo >/dev/null || { echo "RESULT 红 0s Linux 段：编译环境里没有 cargo"; exit 2; }
 cd "$dir" || { echo "RESULT 红 0s Linux 段：进不了 $dir"; exit 2; }
+export CARGO_TARGET_DIR="${MOONSAGE_LINUX_TARGET:-$PWD/target}"
 trap 'cd / && rm -rf "$dir"' EXIT
 
-# tauri 的构建脚本要 externalBin、resources、frontendDist 在：放占位（同上游 contract-parity 的做法），不下载
+# tauri 的构建脚本要 externalBin、resources、frontendDist 在：放占位，不下载
 mkdir -p src-tauri/sidecar src-tauri/resources dist
 [ -e dist/index.html ] || echo '<!doctype html>' >dist/index.html
 for b in moonsage-service moonsage-service-install moonsage-service-uninstall moonsage-mihomo; do

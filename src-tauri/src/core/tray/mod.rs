@@ -829,6 +829,7 @@ async fn create_tray_menu(
     #[cfg(target_os = "macos")]
     let quit_accelerator = quit_accelerator.or(Some("Cmd+Q"));
 
+    let quit_keep_alive = crate::moonsage::tray_menu::quit_keep_alive(app_handle)?;
     let quit = &MenuItem::with_id(app_handle, MenuIds::EXIT, &texts.exit, true, quit_accelerator)?;
 
     let separator = &PredefinedMenuItem::separator(app_handle)?;
@@ -870,6 +871,7 @@ async fn create_tray_menu(
         open_dir as &dyn IsMenuItem<Wry>,
         more as &dyn IsMenuItem<Wry>,
         separator,
+        &quit_keep_alive,
         quit as &dyn IsMenuItem<Wry>,
     ]);
 

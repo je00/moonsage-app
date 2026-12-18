@@ -158,6 +158,17 @@ describe('向导显示哪一步', () => {
       ),
     ).toBe('stopped')
   })
+  // Windows 11 上点「离线导入」以后约 17 秒里服务注册了、控制口还没答话，不该叫用户去起服务
+  it('起服务那件事跑着、刚成：正在起，过了时限才算没在跑', () => {
+    const d = { ...data(null), service_installed: true }
+    const snap = snapOf(null, 'not_running')
+    expect(enrollStage(snap, d, T0, false, Infinity)).toBe('starting')
+    expect(enrollStage(snap, d, T0, false, T0 + 1)).toBe('starting')
+    expect(enrollStage(snap, d, T0, false, T0)).toBe('stopped')
+    expect(
+      enrollStage(snapOf(null, 'no_permission'), d, T0, false, Infinity),
+    ).toBe('error')
+  })
   it('看不到 moonsaged（不在 admin 组）：照原文说', () => {
     expect(enrollStage(snapOf(null, 'no_permission'), data(null), T0)).toBe(
       'error',

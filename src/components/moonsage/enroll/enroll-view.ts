@@ -47,6 +47,7 @@ export interface EnrollViewData {
  * - move_app：没装、App 带着、但 App 不在「应用程序」里：先叫挪进去，不给装（Z8g 第一节 7）；
  * - not_installed：没装、App 没带（开发构建）：照 Z8e 给装的那行命令；
  * - form：装了程序、服务没装：填设备名、前门，点「生成登记码」；
+ * - starting：点了生成登记码、离线导入、导入配置，正在注册、起服务（或刚起、控制口还没答话）：不算没在跑；
  * - stopped：服务装好了（登记过或导入过）只是 moonsaged 没在跑：说怎么拉起来，不给表单；
  * - waiting：等批准，出二维码；
  * - code_gone：5 分钟到了，二维码收起来，还在接晚批准的；
@@ -59,6 +60,7 @@ export type EnrollStage =
   | 'move_app'
   | 'not_installed'
   | 'form'
+  | 'starting'
   | 'stopped'
   | 'waiting'
   | 'code_gone'
@@ -66,11 +68,19 @@ export type EnrollStage =
   | 'done'
   | 'error'
 
+/** 起服务的那件事成了以后，控制口还没答话也先等着的时长：Windows 11 上从起服务到出二维码约 17 秒。 */
+export const STARTING_GRACE_MS = 60_000
+
+/** 跑一件会注册、起服务的事（生成登记码、离线导入、导入配置）：跑着时和成了以后一会儿向导显示「正在起」。 */
+export type Starting = (run: () => Promise<boolean>) => Promise<boolean>
+
+/** startingUntil：这之前 moonsaged 没答话算正在起（跑着时是 Infinity，没在起是 0）。 */
 export function enrollStage(
   snap: IntranetSnapshot,
   data: EnrollViewData | null,
   now: number,
   linux = IS_LINUX,
+  startingUntil = 0,
 ): EnrollStage {
   const e = snap.status?.enroll ?? data?.enroll ?? null
   if (snap.status && !snap.status.enroll) return 'done'
@@ -78,6 +88,8 @@ export function enrollStage(
     if (e.phase !== 'waiting') return 'void'
     return qrValue(data, now) ? 'waiting' : 'code_gone'
   }
+  if (now < startingUntil && snap.error?.kind === 'not_running')
+    return 'starting'
   if (data && !data.installed) {
     const b = data.bundle
     // Linux（92）：没有单独的「安装」那一步，登记那页一次 pkexec 跑 desktop-setup，装好依赖、程序、特权服务再登记

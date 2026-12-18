@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Layanan latar belakang perlu diperbarui",
+    "available": "Pembaruan komponen latar belakang tersedia. Koneksi akan terputus sekitar 1 detik.",
+    "apply": "Perbarui sekarang",
+    "later": "Nanti"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "Kode QR ini berisi kode pendaftaran.",
     "secretCode": "Rahasiakan kode pendaftaran dan kode QR bahkan setelah pemasangan. Pindai langsung atau tempelkan ke panel atau sesi SSH Anda sendiri. Hindari tangkapan layar dan berbagi lewat chat.",
     "startOffline": "Pasangkan secara offline",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "Jika hanya aplikasi yang diperbarui dan layanan latar belakang mendukungnya, koneksi proksi tetap aktif saat aplikasi dimulai ulang. Sebelum mengganti aplikasi secara manual, pilih “Keluar dan tetap terhubung” di baki sistem.",
     "mirror": "Mirror pembaruan",
     "mirrorTip": "Opsional, untuk jaringan yang tidak bisa menjangkau GitHub: URL dasar https yang berisi berkas yang sama dengan rilis GitHub (termasuk latest.json). Dicoba lebih dulu, lalu GitHub; tanda tangan pembaruan tetap diperiksa.",
     "mirrorInvalid": "Mirror pembaruan harus diawali https:// dan tidak boleh berisi ?, # atau kredensial"

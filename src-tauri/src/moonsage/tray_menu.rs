@@ -34,6 +34,18 @@ pub fn refresh_ks_countdown(snap: &Snapshot) {
     }
 }
 
+const KEEP_ALIVE_ID: &str = "moonsage_quit_keep_alive";
+
+pub fn quit_keep_alive(app: &AppHandle) -> Result<MenuItem<Wry>> {
+    Ok(MenuItem::with_id(
+        app,
+        KEEP_ALIVE_ID,
+        Text::plain("moonsage.tray.quitKeepAlive").render(),
+        super::reattach::can_handoff(),
+        None::<&str>,
+    )?)
+}
+
 pub const STATUS_ID: &str = "moonsage_status";
 pub const PIN_AUTO_ID: &str = "moonsage_pin_auto";
 pub const PIN_UDP_ID: &str = "moonsage_pin_udp";
@@ -191,6 +203,10 @@ pub fn handle(id: &str) -> bool {
         PIN_AUTO_ID => Pin::Auto,
         PIN_UDP_ID => Pin::Udp,
         PIN_TCP_ID => Pin::Tcp,
+        KEEP_ALIVE_ID => {
+            AsyncHandler::spawn(super::reattach::quit_keep_alive);
+            return true;
+        }
         STATUS_ID => return true,
         _ => return tray_ks::handle(id),
     };
@@ -222,6 +238,7 @@ mod tests {
 
     fn snap(tray: TrayState, pin: &str, entry: &str) -> Snapshot {
         Snapshot {
+            service_update: None,
             status: Some(Status {
                 pin: pin.into(),
                 udp_entry: entry.into(),
@@ -261,6 +278,7 @@ mod tests {
             "Intranet: down (10.99.0.2 被网卡 awgA 占着)"
         );
         let err = Snapshot {
+            service_update: None,
             status: None,
             error: Some(ErrorView {
                 kind: "not_running".into(),
@@ -284,6 +302,7 @@ mod tests {
         assert_eq!(checked_pin(&snap(TrayState::Tcp, "tcp", "")), Some(Pin::Tcp));
         assert_eq!(checked_pin(&snap(TrayState::Udp, "", "")), None);
         let none = Snapshot {
+            service_update: None,
             status: None,
             error: None,
             tray: TrayState::Down,

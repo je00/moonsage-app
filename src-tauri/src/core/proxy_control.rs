@@ -375,12 +375,12 @@ fn service_apply_result(requested: &MacosProxyConfig, outcome: ProxyApplyOutcome
     }
 }
 
-async fn current_service_proxy_config(verge: &IVerge) -> Result<MacosProxyConfig> {
+async fn current_service_proxy_config(verge: &IVerge, pac_port: u16) -> Result<MacosProxyConfig> {
     if !verge.enable_system_proxy.unwrap_or_default() {
         return Ok(MacosProxyConfig::Disabled);
     }
     if verge.proxy_auto_config.unwrap_or_default() {
-        return service_proxy_config(verge, 0, server::embedded_server_port()?);
+        return service_proxy_config(verge, 0, pac_port);
     }
     let mixed_port = MixedPort::desired().await;
     service_proxy_config(verge, mixed_port, 0)
@@ -476,15 +476,16 @@ fn table_effect(result: &Result<()>) -> TableEffect<'_> {
 pub async fn apply() -> Result<()> {
     let running_mode = CoreManager::global().get_running_mode();
     let verge = Config::verge().await.latest_arc();
+    let pac = crate::moonsage::pac_handoff::prepare(&verge).await?;
     let route = proxy_backend_route(cfg!(target_os = "macos"), &running_mode);
     tracing::Span::current().record("route", tracing::field::debug(&route));
     let result = match route {
-        ProxyBackendRoute::Local => match Sysopt::global().update_sysproxy().await {
+        ProxyBackendRoute::Local => match Sysopt::global().update_sysproxy(pac.port).await {
             Ok(()) => Ok(()),
             Err(error) => Err(classify_local_apply_failure(error).await),
         },
         ProxyBackendRoute::Service => {
-            let proxy = current_service_proxy_config(&verge).await?;
+            let proxy = current_service_proxy_config(&verge, pac.port.unwrap_or(server::primary_port()?)).await?;
             apply_through_service(
                 || Sysopt::global().stop_proxy_guard(),
                 || async {
@@ -498,6 +499,9 @@ pub async fn apply() -> Result<()> {
             .await
         }
     };
+    if result.is_ok() {
+        server::publish_pac_port(pac.port)?;
+    }
     // Settle failures where every proxy-apply path converges.
     settle_table(
         table_effect(&result),
@@ -511,6 +515,9 @@ pub async fn apply() -> Result<()> {
 
 pub async fn clear() -> Result<()> {
     let result = clear_with_retry().await;
+    if result.is_ok() {
+        server::publish_pac_port(None)?;
+    }
     // Clear failures must be filed even when a restart aborts before apply.
     settle_table(
         clear_table_effect(&result),
@@ -596,7 +603,7 @@ pub async fn refresh_guard() -> Result<()> {
         return Ok(());
     }
 
-    let proxy = current_service_proxy_config(&verge).await?;
+    let proxy = current_service_proxy_config(&verge, server::embedded_server_port()?).await?;
     let proof = service::active_service_session()?;
     let interval = Duration::from_secs(verge.proxy_guard_duration.unwrap_or(30).max(1));
     AsyncHandler::spawn(move || async move {

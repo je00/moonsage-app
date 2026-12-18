@@ -343,6 +343,7 @@ mod tests {
 
     fn snap(ks: Option<KillswitchStatus>) -> Snapshot {
         Snapshot {
+            service_update: None,
             status: Some(Status {
                 killswitch: ks,
                 ..Status::default()
@@ -362,6 +363,7 @@ mod tests {
 
     fn gone() -> Snapshot {
         Snapshot {
+            service_update: None,
             status: None,
             error: Some(ErrorView {
                 kind: "not_running".into(),

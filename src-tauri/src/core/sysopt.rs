@@ -116,8 +116,8 @@ fn read_os_proxy_state(sys: &Sysproxy, auto: &Autoproxy) -> OsProxyState {
 }
 
 #[cfg(not(target_os = "macos"))]
-fn read_os_proxy_state(_sys: &Sysproxy, _auto: &Autoproxy) -> OsProxyState {
-    classify_os_proxy_state(Err(anyhow::anyhow!("per-protocol proxy snapshots are macOS only")))
+fn read_os_proxy_state(sys: &Sysproxy, auto: &Autoproxy) -> OsProxyState {
+    classify_os_proxy_state(crate::moonsage::reattach::proxy_matches(sys, auto))
 }
 
 /// Disable, drain a racing guard if needed, then disable again.
@@ -421,13 +421,13 @@ impl Sysopt {
     }
 
     /// init the sysproxy
-    pub(super) async fn update_sysproxy(&self) -> Result<()> {
+    pub(super) async fn update_sysproxy(&self, service_pac_port: Option<u16>) -> Result<()> {
         let _lock = self.update_lock.lock().await;
         let verge = Config::verge().await.latest_arc();
         // Configured, not live: this runs while the Core is being started or restarted, and
         // asking a Core that is not up yet would only fall back here anyway.
         let port = MixedPort::desired().await;
-        let pac_port = server::embedded_server_port()?;
+        let pac_port = service_pac_port.unwrap_or(server::primary_port()?);
         // 先 await, 避免持有锁导致的 Send 问题
         let bypass = get_bypass().await;
 
@@ -443,7 +443,12 @@ impl Sysopt {
             sys.host = proxy_host.into();
             sys.port = port;
             sys.bypass = bypass.into();
-            auto.url = format!("http://{proxy_host}:{pac_port}/commands/pac");
+            let pac_host = if service_pac_port.is_some() {
+                "127.0.0.1"
+            } else {
+                proxy_host
+            };
+            auto.url = format!("http://{pac_host}:{pac_port}/commands/pac");
 
             // `enable_system_proxy` is the master switch.
             // When disabled, force clear both global proxy and PAC at OS level.
@@ -480,7 +485,7 @@ impl Sysopt {
         let drained = idle.wait_timeout(GUARD_DRAIN_TIMEOUT).await;
 
         // A slow guard does not stop the write, but it does make the OS read untrustworthy.
-        if cfg!(target_os = "macos")
+        if (cfg!(target_os = "macos") || crate::moonsage::reattach::can_handoff())
             && drained
             && current_os_proxy_state(sys.clone(), auto.clone()).await == OsProxyState::AlreadyApplied
         {

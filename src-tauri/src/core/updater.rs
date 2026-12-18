@@ -298,7 +298,15 @@ impl Sources {
     async fn check_one(&self, app_handle: &tauri::AppHandle, url: tauri::Url) -> Result<Option<Update>> {
         let updater_builder = app_handle.updater_builder();
         #[cfg(target_os = "windows")]
-        let updater_builder = updater_builder.installer_arg(self.installer_arg.clone());
+        let updater_builder = {
+            let handle = app_handle.clone();
+            updater_builder
+                .installer_arg(self.installer_arg.clone())
+                .on_before_exit(move || {
+                    crate::moonsage::reattach::record_handoff(crate::moonsage::reattach::Reason::Update);
+                    handle.cleanup_before_exit();
+                })
+        };
         Ok(updater_builder.endpoints(vec![url])?.build()?.check().await?)
     }
 
@@ -328,6 +336,17 @@ impl Sources {
     }
 }
 
+// Linux bounds dpkg in the authenticated helper. Dropping a spawn_blocking
+// future during the password prompt would leave a second installer running.
+async fn startup_install(linux: bool, install: impl Future<Output = Result<()>>) -> Result<()> {
+    if linux {
+        return install.await;
+    }
+    tokio::time::timeout(Duration::from_secs(30), install)
+        .await
+        .context("install timed out (30s)")?
+}
+
 impl SilentUpdater {
     /// Checks the servers one at a time, the mirror from settings first (`moonsage::update_sources`).
     pub(crate) async fn check(app_handle: &tauri::AppHandle) -> Result<Option<Update>> {
@@ -336,7 +355,13 @@ impl SilentUpdater {
     }
 
     async fn install(update: Update, bytes: Vec<u8>) -> Result<()> {
-        Ok(tokio::task::spawn_blocking(move || update.install(&bytes)).await??)
+        #[cfg(target_os = "linux")]
+        tokio::task::spawn_blocking(move || crate::moonsage::linux_update::install(&update.signature, &bytes))
+            .await??;
+        #[cfg(not(target_os = "linux"))]
+        tokio::task::spawn_blocking(move || update.install(&bytes)).await??;
+        crate::moonsage::reattach::installed();
+        Ok(())
     }
 
     /// Installs a newer cached update before normal startup, if the user confirms.
@@ -412,11 +437,7 @@ impl SilentUpdater {
         Self::show_update_splash(app_handle, &version);
 
         // `install()` may hang (#2558); on Windows NSIS can take over without returning.
-        let install = tokio::time::timeout(std::time::Duration::from_secs(30), Self::install(update, bytes));
-        match install
-            .await
-            .unwrap_or_else(|_| Err(anyhow::anyhow!("install timed out (30s)")))
-        {
+        match startup_install(cfg!(target_os = "linux"), Self::install(update, bytes)).await {
             Ok(()) => {
                 logging!(info, Type::System, "Update v{version} install triggered at startup");
                 Self::delete_cache();
@@ -703,6 +724,22 @@ impl SilentUpdater {
             }
 
             tokio::time::sleep(std::time::Duration::from_secs(24 * 60 * 60)).await;
+        }
+    }
+}
+
+#[cfg(test)]
+mod linux_startup_tests {
+    use super::*;
+    #[tokio::test(start_paused = true)]
+    async fn linux_authentication_can_take_longer_than_the_install_timeout() {
+        for linux in [true, false] {
+            let result = startup_install(linux, async {
+                tokio::time::sleep(Duration::from_secs(45)).await;
+                Ok(())
+            })
+            .await;
+            assert_eq!(result.is_ok(), linux);
         }
     }
 }

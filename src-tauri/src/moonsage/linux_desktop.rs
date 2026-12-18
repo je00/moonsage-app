@@ -12,8 +12,8 @@
 
 use super::bundle::Offer;
 use super::privileged::Outcome;
+use super::service_update::ServiceFresh;
 use super::tray_text::Text;
-use clash_verge_service_ipc::{CoreAvailability, CoreRequirement, InstallationStatus};
 
 /// --check 读出来的。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -122,44 +122,6 @@ pub fn linux_offer(check: &DesktopCheck) -> Offer {
     Offer::Setup
 }
 
-/// 特权服务装着的和 deb 里的比出来的（审查中 1）。
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ServiceFresh {
-    /// 特权服务回了话，服务程序、内核、协议版本都和 deb 里的一样
-    Same,
-    /// 不一样：给人看的那句，要「完成设置」
-    Stale(Text),
-    /// 没问（--check 还差别的）或问不到（服务没起、连不上、超时）：说不准
-    Unknown,
-}
-
-/// 审查中 1（方案 E3 交给 92b 的那一问）：特权服务装着的服务程序、内核和 deb 里的一样不一样。`--check` 只看单元装没装，
-/// 装了新 deb、只换了服务程序或内核（moonsaged 没变）时它说「都好了」，这里补上。status 是特权服务带服务程序摘要回的，
-/// want_service 是 deb 里服务程序的 sha256，cores 带着 deb 里内核的 sha256。
-#[cfg_attr(not(target_os = "linux"), allow(dead_code))] // 只有 Linux 调；纯函数，mac 上也测
-pub fn service_fresh(status: &InstallationStatus, want_service: &str, cores: &[CoreRequirement]) -> ServiceFresh {
-    if !status.service_sha256.eq_ignore_ascii_case(want_service) {
-        return ServiceFresh::Stale(Text::plain("moonsage.linuxDesktop.stale.service"));
-    }
-    for want in cores {
-        let ready = status
-            .cores
-            .iter()
-            .any(|c| c.name == want.name && c.availability == CoreAvailability::Ready);
-        if !ready {
-            return ServiceFresh::Stale(Text::with(
-                "moonsage.linuxDesktop.stale.core",
-                "core",
-                want.name.clone(),
-            ));
-        }
-    }
-    if !status.satisfies(cores) {
-        return ServiceFresh::Stale(Text::plain("moonsage.linuxDesktop.stale.version"));
-    }
-    ServiceFresh::Same
-}
-
 /// 比出不一样时：那句放进 notes 给人看；按钮本来不给的改给「完成设置」，本来就给的照旧（那一次一起换上）。
 /// 一样、说不准：不动（说不准时不凭空给按钮）。
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
@@ -222,8 +184,11 @@ pub fn desktop_setup_with(
 #[allow(clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::*;
+    use crate::moonsage::service_update::service_fresh;
     use crate::moonsage::tray_text::tests::render_in;
-    use clash_verge_service_ipc::{CoreInspection, ProtocolInfo};
+    use clash_verge_service_ipc::{
+        CoreAvailability, CoreInspection, CoreRequirement, InstallationStatus, ProtocolInfo,
+    };
 
     fn parse(code: Option<i32>, out: &str) -> Result<DesktopCheck, String> {
         zh(parse_check(code, out, ""))
@@ -372,6 +337,8 @@ mod tests {
 
     fn status(service: &str, core: CoreAvailability) -> InstallationStatus {
         InstallationStatus {
+            running_service_matches: true,
+            running_core_matches: true,
             service_sha256: service.into(),
             protocol: ProtocolInfo::current(),
             cores: vec![CoreInspection {
@@ -387,6 +354,16 @@ mod tests {
             name: "moonsage-mihomo".into(),
             sha256: Some(CORE.into()),
         }]
+    }
+
+    #[test]
+    fn a_different_build_is_usable_but_still_offers_an_update() {
+        let mut old = status(SVC, CoreAvailability::Ready);
+        old.protocol.build_version = "previous".into();
+        assert!(old.satisfies(&reqs()));
+        assert!(matches!(service_fresh(&old, SVC, &reqs()), ServiceFresh::Stale(_)));
+        old.cores[0].availability = CoreAvailability::DigestMismatch;
+        assert!(!old.satisfies(&reqs()));
     }
 
     // 审查中 1：--check 退 0、todo 空，特权服务回的服务程序摘要或内核和包里的不同 → 给「完成设置」，那句进 notes

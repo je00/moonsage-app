@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "Arka plan hizmeti güncellenmeli"
+    available: "Arka plan bileşenleri için güncelleme var. Bağlantı yaklaşık 1 saniye kesilecek."
   tray:
+    quitKeepAlive: "Bağlantıyı koruyarak çık"
     ks:
       noProxy: "Bağlantı kesici proxy gerektirir"
       proxyRemoved: "Bağlantı kesici açık. Doğrudan erişim için kapatın."

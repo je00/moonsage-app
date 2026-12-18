@@ -117,9 +117,9 @@ async fn a_new_owner_takes_over_and_the_previous_owner_becomes_inactive() -> Res
 #[serial]
 async fn installation_query_reports_global_occupancy_and_guards_handoff() -> Result<()> {
     use clash_verge_service_ipc::execution::reserve_sidecar;
-    use clash_verge_service_ipc::{CoreAvailability, CoreRequirement, inspect_installation};
+    use clash_verge_service_ipc::{CORE_STEMS, CoreAvailability, CoreRequirement, inspect_installation};
     let server = start_server().await?;
-    let name = format!("verge-mihomo-alpha{}", std::env::consts::EXE_SUFFIX);
+    let name = format!("{}{}", CORE_STEMS[1], std::env::consts::EXE_SUFFIX);
     let directory = clash_verge_service_ipc::service_paths()?.core_dir();
     std::fs::create_dir_all(&directory)?;
     let core = directory.join(&name);
@@ -158,5 +158,116 @@ async fn installation_query_reports_global_occupancy_and_guards_handoff() -> Res
     drop(sidecar);
     let (_, session) = start(&credentials, &"cc".repeat(32)).await?;
     assert_eq!(stop_clash(&credentials, &session).await?.code, 0);
+    stop_server(server).await
+}
+
+#[tokio::test]
+#[serial]
+async fn reattach_rotates_only_the_authenticated_running_owners_proof() -> Result<()> {
+    use clash_verge_service_ipc::{
+        ReattachRequest, StageRuntimeOutcome, confirm_reload, mihomo_ipc_path, reattach, stage_runtime,
+    };
+
+    let server = start_server().await?;
+    let credentials = common::owner_credentials();
+    let (_, old) = start(&credentials, &"11".repeat(32)).await?;
+    let before = get_status(&credentials).await?.data.context("no status")?;
+    let mut request = ReattachRequest {
+        proposed_session_token: "22".repeat(32),
+        core_pid: before.core_pid.context("missing live PID")?,
+        core_sha256: clash_verge_service_ipc::management::sha256_file(&common::test_bin_path("mock_binary"))?,
+    };
+    assert_eq!(before.core_sha256.as_ref(), Some(&request.core_sha256));
+    #[cfg(unix)]
+    {
+        let mut other = clash_verge_service_ipc::test_owner_credentials_for_uid(
+            &std::env::temp_dir().join(format!("reattach-other-{}", std::process::id())),
+            91_003,
+        )?;
+        assert_eq!(
+            reattach(&other, &request).await?.code,
+            ServiceErrorCode::NotActive as u16
+        );
+        other.token = None;
+        assert_eq!(
+            reattach(&other, &request).await?.code,
+            ServiceErrorCode::UnauthorizedOwner as u16
+        );
+    }
+    let mut invalid = request.clone();
+    invalid.core_sha256 = "00".repeat(32);
+    assert_ne!(reattach(&credentials, &invalid).await?.code, 0);
+    invalid = request.clone();
+    invalid.proposed_session_token.clear();
+    assert_ne!(reattach(&credentials, &invalid).await?.code, 0);
+    assert_eq!(
+        get_status(&credentials)
+            .await?
+            .data
+            .context("no status")?
+            .active_generation,
+        Some(old.generation)
+    );
+
+    // The app can exit after staging replaces config.yaml but before the core loads it.
+    let mut runtime = runtime_bundle();
+    runtime.yaml = "mode: global\n".to_owned();
+    let digest = runtime.config_sha256();
+    assert!(matches!(
+        stage_runtime(&credentials, &old, &runtime).await?.data,
+        Some(StageRuntimeOutcome::Staged { .. })
+    ));
+    let reply = reattach(&credentials, &request).await?;
+    anyhow::ensure!(reply.code == 0, "{}", reply.message);
+    let attached = reply.data.context("missing reattach result")?;
+    assert_eq!(attached.session.generation, old.generation + 1);
+    assert_eq!(attached.core_pid, request.core_pid);
+    assert_eq!(attached.core_ipc_path, mihomo_ipc_path(&credentials.identity));
+    assert_eq!(attached.unconfirmed_config_sha256.as_ref(), Some(&digest));
+    assert_eq!(
+        attached.config_sha256,
+        "82e9ee202366d68830de7efc4e366443a3f1b99d833584090f591620b2dfd72e"
+    );
+    assert_eq!(
+        confirm_reload(&credentials, &old, &digest).await?.code,
+        ServiceErrorCode::StaleOwnerSession as u16
+    );
+    assert_eq!(
+        stop_clash(&credentials, &old).await?.code,
+        ServiceErrorCode::StaleOwnerSession as u16
+    );
+    let mut proof = OwnerSessionProof {
+        generation: attached.session.generation,
+        token: old.token,
+    };
+    assert_eq!(
+        stop_clash(&credentials, &proof).await?.code,
+        ServiceErrorCode::StaleOwnerSession as u16
+    );
+    assert_eq!(
+        get_status(&credentials).await?.data.context("no status")?.core_pid,
+        before.core_pid
+    );
+    proof.token = request.proposed_session_token.clone();
+    assert_eq!(stage_runtime(&credentials, &proof, &runtime).await?.code, 0);
+    assert_ne!(
+        confirm_reload(&credentials, &proof, &attached.config_sha256)
+            .await?
+            .code,
+        0
+    );
+    assert_eq!(confirm_reload(&credentials, &proof, &digest).await?.code, 0);
+
+    request.proposed_session_token = "33".repeat(32);
+    let applied = reattach(&credentials, &request)
+        .await?
+        .data
+        .context("missing reattach result")?;
+    assert!(applied.unconfirmed_config_sha256.is_none());
+    assert_eq!(applied.config_sha256, digest);
+    proof.generation = applied.session.generation;
+    proof.token = request.proposed_session_token.clone();
+    assert_eq!(stop_clash(&credentials, &proof).await?.code, 0);
+    assert_ne!(reattach(&credentials, &request).await?.code, 0);
     stop_server(server).await
 }

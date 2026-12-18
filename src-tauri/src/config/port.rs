@@ -10,7 +10,7 @@ use crate::{
         validate::CoreConfigValidator,
     },
     process::AsyncHandler,
-    utils::port::find_next_available_port,
+    utils::port::{MIN_FALLBACK_PORT, find_next_available_port},
 };
 use anyhow::{Context as _, Result, anyhow, bail};
 use clash_verge_draft::DraftTransaction;
@@ -35,11 +35,24 @@ impl Config {
         let verge = Self::verge().await.latest_arc();
         // A retry must re-examine the port this session actually tried, not the one still named
         // on disk, or it keeps picking the same replacement instead of walking past it.
-        let selected_port = MixedPort::session_fallback().unwrap_or_else(|| clash.get_mixed_port());
+        let session_fallback = MixedPort::session_fallback();
+        let selected_port = session_fallback.unwrap_or_else(|| clash.get_mixed_port());
         let bind_scope =
             ListenerBindScope::from_mapping(&clash.0).context("failed to derive mixed proxy listener scope")?;
 
-        if owned_service_core_uses_port(selected_port).await {
+        let owned_port = match owned_service_core_port(selected_port).await {
+            Ok(port) => port,
+            Err(error) => {
+                logging!(
+                    warn,
+                    Type::Service,
+                    "Current user's service core is active but its mixed proxy port is unavailable: {error:#}; \
+                     preserving the selected port until core replacement resolves ownership"
+                );
+                return Ok(false);
+            }
+        };
+        if owned_port == Some(selected_port) {
             logging!(
                 info,
                 Type::Setup,
@@ -72,6 +85,14 @@ impl Config {
 
         let reserved = configured_listener_ports(&clash, &verge);
         let candidate = AsyncHandler::spawn_blocking(move || {
+            // The previous process's session override is gone, but its core may still hold the port.
+            if let Some(port) = owned_port
+                && session_fallback.is_none()
+                && port >= MIN_FALLBACK_PORT
+                && !reserved.contains(&port)
+            {
+                return Some(port);
+            }
             find_next_available_port(selected_port, &reserved, |port| {
                 bind_scope.mixed_port_is_available(port)
             })
@@ -191,7 +212,7 @@ fn report_fallback_error(message: String) {
 
 // Only a service-managed core can still be running during startup. Every exit here decides
 // whether the app may renumber a port the user chose, so each one logs why.
-async fn owned_service_core_uses_port(port: u16) -> bool {
+async fn owned_service_core_port(port: u16) -> Result<Option<u16>> {
     let service_status = SERVICE_MANAGER.current().await;
     if !matches!(service_status, ServiceStatus::Ready) {
         logging!(
@@ -199,7 +220,7 @@ async fn owned_service_core_uses_port(port: u16) -> bool {
             Type::Service,
             "Service is {service_status:?}, so no managed core can hold mixed proxy port {port}"
         );
-        return false;
+        return Ok(None);
     }
 
     let credentials = match current_owner_credentials() {
@@ -210,7 +231,7 @@ async fn owned_service_core_uses_port(port: u16) -> bool {
                 Type::Service,
                 "Unable to identify current service owner while checking mixed proxy port: {error:#}"
             );
-            return false;
+            return Ok(None);
         }
     };
     let response = match clash_verge_service_ipc::get_status(&credentials).await {
@@ -221,7 +242,7 @@ async fn owned_service_core_uses_port(port: u16) -> bool {
                 Type::Service,
                 "Unable to query current service owner while checking mixed proxy port: {error:#}"
             );
-            return false;
+            return Ok(None);
         }
     };
     let Some(status) = response.data else {
@@ -230,7 +251,7 @@ async fn owned_service_core_uses_port(port: u16) -> bool {
             Type::Service,
             "Service returned no status while checking mixed proxy port {port}"
         );
-        return false;
+        return Ok(None);
     };
     if response.code > 0 || !status.is_active || status.core_pid.is_none() {
         // Normal after a clean quit: the service drops the owner session and forgets the core, so
@@ -245,21 +266,10 @@ async fn owned_service_core_uses_port(port: u16) -> bool {
             status.core_pid,
             port
         );
-        return false;
+        return Ok(None);
     }
 
-    match Handle::mihomo().get_base_config().await {
-        Ok(config) => config.mixed_port == port,
-        Err(error) => {
-            logging!(
-                warn,
-                Type::Service,
-                "Current user's service core is active but its mixed proxy port is unavailable: {error:#}; \
-                 preserving the selected port until core replacement resolves ownership"
-            );
-            true
-        }
-    }
+    Ok(Some(Handle::mihomo().get_base_config().await?.mixed_port))
 }
 
 fn configured_listener_ports(clash: &IClashTemp, verge: &IVerge) -> HashSet<u16> {

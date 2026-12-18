@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# MoonSage 新加，2026-12（app-dependency-audit）。替上游只能手动、要 WORKFLOW_AUDIT_TOKEN 的 cargo-audit。
+# 依赖的已知漏洞，不用 Secret、只读：
+#   rust  cargo-deny 照根目录 deny.toml 查公告库，App 的 Cargo.lock 和特权服务自己的 Cargo.lock 各一遍；
+#         deny.toml 没写 targets，各平台专用的依赖都算，一台 Linux 就够
+#   npm   pnpm audit 查 pnpm-lock.yaml，开发依赖也算（发布流水线里跑）；不受影响的公告在 pnpm-workspace.yaml 的 auditConfig
+# 每周定时跑一次，公告库天天在加；锁文件、deny.toml、pnpm-workspace.yaml 改了随推送和 PR 跑。定时跑红了 GitHub 发邮件给最后改定时的人。
+name: dependency-audit
+
+on:
+  schedule:
+    - cron: "17 1 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - Cargo.lock
+      - crates/clash-verge-service-ipc/Cargo.lock
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - deny.toml
+      - .github/workflows/dependency-audit.yml
+  pull_request:
+    paths:
+      - Cargo.lock
+      - crates/clash-verge-service-ipc/Cargo.lock
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - deny.toml
+      - .github/workflows/dependency-audit.yml
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Rust 工具链（rust-toolchain.toml 钉的）
+        run: rustup toolchain install
+      - uses: taiki-e/install-action@796b71f44efba433c90f3fb578eeb2fc2e0c364c # v2.91.2
+        with:
+          tool: cargo-deny@0.22.3
+      - name: App
+        run: cargo deny --locked check advisories
+      # 特权服务不进 workspace；配置照样用根目录的 deny.toml（cargo-deny 从当前目录找）
+      - name: 特权服务
+        if: ${{ !cancelled() }}
+        run: cargo deny --locked --manifest-path crates/clash-verge-service-ipc/Cargo.toml check advisories
+
+  npm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.13.0"
+      - run: pnpm audit

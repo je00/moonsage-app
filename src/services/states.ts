@@ -8,6 +8,9 @@ const [ThemeModeProvider, useThemeMode, useSetThemeMode] = createContextState<
 const [UpdateStateProvider, useUpdateState, useSetUpdateState] =
   createContextState<boolean>(false)
 
+const [ServiceUpdateProvider, useServiceUpdate, useSetServiceUpdate] =
+  createContextState<'ready' | 'later' | 'updating' | { done: string }>('ready')
+
 export {
   ThemeModeProvider,
   useThemeMode,
@@ -15,4 +18,7 @@ export {
   UpdateStateProvider,
   useUpdateState,
   useSetUpdateState,
+  ServiceUpdateProvider,
+  useServiceUpdate,
+  useSetServiceUpdate,
 }

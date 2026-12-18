@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Hintergrunddienst muss aktualisiert werden",
+    "available": "Update für Hintergrundkomponenten verfügbar. Die Verbindung wird etwa 1 Sekunde unterbrochen.",
+    "apply": "Jetzt aktualisieren",
+    "later": "Später"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "Dieser QR-Code enthält den Registrierungscode.",
     "secretCode": "Registrierungscode und QR-Code bleiben auch nach der Kopplung vertraulich. Scanne vor Ort oder füge den Code direkt in dein Panel oder deine SSH-Sitzung ein. Vermeide Screenshots und die Weitergabe in Chats.",
     "startOffline": "Offline koppeln",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "Wenn nur die App aktualisiert wird und der Hintergrunddienst es unterstützt, bleiben Proxyverbindungen beim Neustart bestehen. Wähle vor dem manuellen Austausch der App im Infobereich „Beenden und verbunden bleiben“.",
     "mirror": "Update-Spiegel",
     "mirrorTip": "Optional, für Netze ohne Zugriff auf GitHub: eine https-Basis-URL mit denselben Dateien wie das GitHub-Release (inklusive latest.json). Sie wird zuerst versucht, danach GitHub; Updates werden in jedem Fall per Signatur geprüft.",
     "mirrorInvalid": "Der Update-Spiegel muss mit https:// beginnen und darf weder ?, # noch Zugangsdaten enthalten"

@@ -11,8 +11,12 @@ import { BasePage } from '@/components/base'
 import { EnrollConnect } from '@/components/moonsage/enroll/enroll-connect'
 import { EnrollImportDialog } from '@/components/moonsage/enroll/enroll-import'
 import { EnrollRegister } from '@/components/moonsage/enroll/enroll-register'
-import { enrollStage } from '@/components/moonsage/enroll/enroll-view'
+import {
+  enrollStage,
+  STARTING_GRACE_MS,
+} from '@/components/moonsage/enroll/enroll-view'
 import { KillswitchStep } from '@/components/moonsage/killswitch/killswitch-panel'
+import { IS_LINUX } from '@/components/moonsage/os'
 import { SurfaceCard } from '@/components/moonsage/surface-card'
 import { useEnrollView } from '@/hooks/use-enroll'
 import { useIntranetStatus } from '@/hooks/use-intranet-status'
@@ -29,7 +33,9 @@ const EnrollPage = () => {
     at: now,
   }
   const { data, refetch } = useEnrollView()
-  const stage = enrollStage(snap, data, now)
+  // 注册服务以后、moonsaged 控制口答话以前不算「没在跑」（Windows 11 上约 17 秒）
+  const [startingUntil, setStartingUntil] = useState(0)
+  const stage = enrollStage(snap, data, now, IS_LINUX, startingUntil)
   // 用户还没点过「下一步」「上一步」时（-1）跟着现状走：登记成了（或导入成了）自动到第二步
   const [picked, setPicked] = useState(-1)
   const [importing, setImporting] = useState(false)
@@ -40,6 +46,16 @@ const EnrollPage = () => {
   const changed = async () => {
     await refetch()
     await refetchStatus()
+  }
+  const starting = async (run: () => Promise<boolean>) => {
+    setStartingUntil(Infinity)
+    let ok = false
+    try {
+      ok = await run()
+    } finally {
+      setStartingUntil(ok ? Date.now() + STARTING_GRACE_MS : 0)
+    }
+    return ok
   }
   const later = useLockFn(async () => {
     await moonsageWizardDismiss()
@@ -74,6 +90,7 @@ const EnrollPage = () => {
               now={now}
               onChanged={changed}
               onImport={() => setImporting(true)}
+              onStarting={starting}
             />
           )}
           {step === 1 && <EnrollConnect snapshot={snap} />}
@@ -113,6 +130,7 @@ const EnrollPage = () => {
         open={importing}
         onClose={() => setImporting(false)}
         onDone={changed}
+        onStarting={starting}
       />
     </BasePage>
   )

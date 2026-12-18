@@ -171,6 +171,7 @@ pub(super) fn declared_remote_providers(
 pub(crate) async fn stage_runtime(
     owner: &AuthenticatedOwner,
     bundle: &RuntimeBundle,
+    session_generation: u64,
 ) -> Result<StageRuntimeOutcome, ServiceError> {
     let Some((core_pid, running)) = CORE_MANAGER.lock().await.running_core_config().await else {
         return Ok(StageRuntimeOutcome::RestartRequired {
@@ -229,16 +230,10 @@ pub(crate) async fn stage_runtime(
         }
     }
 
-    // The watchdog can replace the core without the lifecycle lock. Never commit provenance built
-    // for an earlier process; force a clean restart instead.
-    if CORE_MANAGER
-        .lock()
-        .await
-        .running_core_config()
-        .await
-        .map(|(pid, _)| pid)
-        != Some(core_pid)
-    {
+    // A watchdog spawn must read the configuration either before this PID check or after the commit.
+    let manager = CORE_MANAGER.lock().await;
+    let mut digests = manager.config_digests.lock().await;
+    if manager.running_core_config().await.map(|(pid, _)| pid) != Some(core_pid) {
         return Ok(StageRuntimeOutcome::RestartRequired {
             reason: StageRejection::CoreRestarted,
         });
@@ -259,6 +254,10 @@ pub(crate) async fn stage_runtime(
             },
         });
     }
+
+    digests.staged = Some((session_generation, bundle.config_sha256()));
+    drop(digests);
+    drop(manager);
 
     for destination in &plan.hygiene_deletes {
         match resolve_in_generation(&generation, destination) {

@@ -4,6 +4,7 @@
 <!--
   SPDX-License-Identifier: GPL-3.0-only
   MoonSage 新加，2026-11（92，moonsage 仓库 docs/client/linux-desktop-方案.md E3）：App 经 pkexec 跑 moonsage 时弹的那句话。
+  update：仅接受签名的新版本，装包后继续设置已安装的后台组件。
   setup：向导那一次，跑 deb 里那份 moonsage desktop-setup（这时 /usr/local/bin/moonsage 还没有，或是不认 desktop-setup 的旧版）。
   run：装好以后的 /usr/local/bin/moonsage（开关断网保护、临时直连、钉线路、诊断……）。
   三档都是 auth_admin：每次都要管理员密码（同 macOS），不用 auth_admin_keep。注解只管弹哪句话，不是安全边界：没注解的程序照样能
@@ -12,6 +13,19 @@
 -->
 <policyconfig>
   <vendor>MoonSage</vendor>
+  <action id="io.github.je00.moonsage.update">
+    <description>Install a signed MoonSage update</description>
+    <description xml:lang="zh_CN">安装签名的 MoonSage 更新</description>
+    <message>Update MoonSage and changed background components (brief interruption): $(command_line)</message>
+    <message xml:lang="zh_CN">更新 MoonSage 和有变化的后台组件（组件切换时会短暂断网）：$(command_line)</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/MoonSage/resources/moonsage/moonsage</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">desktop-update</annotate>
+  </action>
   <action id="io.github.je00.moonsage.setup">
     <description>Set up MoonSage</description>
     <description xml:lang="zh_CN">设置 MoonSage</description>
@@ -23,6 +37,7 @@
       <allow_active>auth_admin</allow_active>
     </defaults>
     <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/MoonSage/resources/moonsage/moonsage</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">desktop-setup</annotate>
   </action>
   <action id="io.github.je00.moonsage.run">
     <description>Run a MoonSage command</description>

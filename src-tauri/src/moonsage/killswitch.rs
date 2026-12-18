@@ -159,6 +159,7 @@ mod tests {
 
     fn snap(ks: Option<KillswitchStatus>) -> Snapshot {
         Snapshot {
+            service_update: None,
             status: Some(Status {
                 killswitch: ks,
                 ..Status::default()

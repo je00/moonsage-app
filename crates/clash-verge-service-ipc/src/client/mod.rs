@@ -191,6 +191,21 @@ pub async fn is_reinstall_service_needed() -> bool {
         }
 }
 
+pub async fn reattach(
+    credentials: &OwnerCredentials,
+    body: &crate::ReattachRequest,
+) -> Result<Response<crate::ReattachResult>> {
+    protected_call(
+        Verb::Post,
+        IpcCommand::Reattach,
+        credentials,
+        None,
+        body.clone(),
+        Some(LIFECYCLE_TIMEOUT),
+    )
+    .await
+}
+
 pub async fn start_clash(
     credentials: &OwnerCredentials,
     body: &StartClashRequest,
@@ -240,6 +255,23 @@ pub async fn stage_runtime(
         credentials,
         Some(session),
         body.clone(),
+        Some(LIFECYCLE_TIMEOUT),
+    )
+    .await
+}
+
+/// Only a successful core reload can confirm the configuration staged by this session.
+pub async fn confirm_reload(
+    credentials: &OwnerCredentials,
+    session: &OwnerSessionProof,
+    config_sha256: &str,
+) -> Result<Response<()>> {
+    protected_call(
+        Verb::Put,
+        IpcCommand::ConfirmReload,
+        credentials,
+        Some(session),
+        config_sha256.to_owned(),
         Some(LIFECYCLE_TIMEOUT),
     )
     .await

@@ -270,7 +270,7 @@ pub fn view(status_version: Option<&str>) -> BundleView {
 
 /// Linux（92）：`--check` 读出来的，加上特权服务比出来的（审查中 1）。
 #[cfg(target_os = "linux")]
-pub type LinuxState = Result<(super::linux_desktop::DesktopCheck, super::linux_desktop::ServiceFresh), String>;
+pub type LinuxState = Result<(super::linux_desktop::DesktopCheck, super::service_update::ServiceFresh), String>;
 
 /// 上一次的 LinuxState 和什么时候问的。
 #[cfg(target_os = "linux")]
@@ -296,19 +296,19 @@ pub fn linux_state(fresh: bool) -> LinuxState {
         // 又弹一次框（8caa2aeb 修的重复弹框）
         let fresh_state = if c.todo.is_empty() && c.service {
             let tries = if fresh { 3 } else { 1 };
-            let mut got = super::linux_desktop::ServiceFresh::Unknown;
+            let mut got = super::service_update::ServiceFresh::Unknown;
             for i in 0..tries {
                 if i > 0 {
                     std::thread::sleep(std::time::Duration::from_secs(1));
                 }
                 got = linux_service_fresh();
-                if got != super::linux_desktop::ServiceFresh::Unknown {
+                if got != super::service_update::ServiceFresh::Unknown {
                     break;
                 }
             }
             got
         } else {
-            super::linux_desktop::ServiceFresh::Unknown
+            super::service_update::ServiceFresh::Unknown
         };
         (c, fresh_state)
     });
@@ -329,35 +329,13 @@ pub fn forget_linux_state() {
 /// 审查中 1：问特权服务（带服务程序摘要）它装着的和 deb 里的 `/usr/bin/moonsage-service`、`/usr/bin/moonsage-mihomo` 一样不一样。
 /// 问不到（服务没起、连不上、3 秒没回、deb 里的文件读不了）回 Unknown：这时说不准，不凭空给按钮，「装」那次照跑。
 #[cfg(target_os = "linux")]
-fn linux_service_fresh() -> super::linux_desktop::ServiceFresh {
-    linux_service_status().unwrap_or(super::linux_desktop::ServiceFresh::Unknown)
-}
-
-#[cfg(target_os = "linux")]
-fn linux_service_status() -> Option<super::linux_desktop::ServiceFresh> {
-    use super::linux_privileged_args::{DEB_CORE, DEB_SERVICE};
-    use clash_verge_service_ipc::{CORE_STEMS, CoreRequirement};
-    // 照文件缓存，变了才重算（92b 复看低 N5）
-    let want_service = super::file_digest::sha256(Path::new(DEB_SERVICE)).ok()?;
-    let cores = [CoreRequirement {
-        name: CORE_STEMS[0].into(),
-        sha256: Some(super::file_digest::sha256(Path::new(DEB_CORE)).ok()?),
-    }];
-    let runtime = tokio::runtime::Builder::new_current_thread()
+fn linux_service_fresh() -> super::service_update::ServiceFresh {
+    tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .ok()?;
-    let status = runtime
-        .block_on(async {
-            tokio::time::timeout(
-                std::time::Duration::from_secs(3),
-                clash_verge_service_ipc::inspect_installation_with_service_digest(&cores),
-            )
-            .await
+        .map_or(super::service_update::ServiceFresh::Unknown, |runtime| {
+            runtime.block_on(super::service_update::inspect())
         })
-        .ok()?
-        .ok()?;
-    Some(super::linux_desktop::service_fresh(&status, &want_service, &cores))
 }
 
 /// Linux：以用户身份跑 deb 里那份 `moonsage desktop-setup --check`（92，方案 E3：不跑 /usr/local/bin/moonsage，那份可能是不认

@@ -61,11 +61,23 @@
         overflow-y: auto;
         margin-bottom: 0px;
         padding-top: 4px;
+        // MoonSage：9 个页签在默认 700px 窗口里免滚动放下，收紧列表和每项的上下留白
+        padding-bottom: 4px;
         scrollbar-width: none;
 
         &::-webkit-scrollbar {
           width: 0;
           height: 0;
+        }
+
+        .MuiListItem-root {
+          padding-top: 2px;
+          padding-bottom: 2px;
+        }
+
+        .MuiListItemButton-root {
+          padding-top: 5px;
+          padding-bottom: 5px;
         }
       }
 
@@ -262,6 +274,17 @@
   }
 }
 
+// MoonSage：彩色图标原本 36px，比文字高，撑高每项；展开态压到 30px，在 36px 图标槽里居中
+.layout:not(.layout--nav-collapsed)
+  .layout-content__left
+  .the-menu
+  .MuiListItemIcon-root
+  > svg:not(.MuiSvgIcon-root) {
+  width: 30px;
+  height: 30px;
+  margin-left: 3px;
+}
+
 .layout.layout--nav-collapsed {
   --layout-nav-collapsed-width: 72px;
   --layout-nav-item-size: 52px;
@@ -340,7 +363,8 @@
           flex: 0 0 var(--layout-nav-item-size) !important;
           flex-grow: 0 !important;
           flex-shrink: 0 !important;
-          margin: 6px auto !important;
+          // MoonSage：上下外边距 6px 收到 4px，自绘标题栏下 9 项也放得下
+          margin: 4px auto !important;
           padding: 0 !important;
           border-radius: var(--layout-nav-item-radius) !important;
         }

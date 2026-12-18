@@ -401,7 +401,7 @@ impl CoreManager {
     /// Applies through the service, replacing the core when in-place staging is unavailable.
     /// Caller must hold `lifecycle_lock`.
     #[tracing::instrument(skip_all, level = "info", fields(path = %path.display(), outcome = tracing::field::Empty))]
-    async fn apply_config_by_service(&self, path: &std::path::Path) -> Result<()> {
+    pub(super) async fn apply_config_by_service(&self, path: &std::path::Path) -> Result<()> {
         match plan_config_application(&self.attempt_staging(path).await) {
             ConfigApplication::Fail(message) => {
                 // Replacement would hand the service the same rejected bundle.
@@ -414,6 +414,9 @@ impl CoreManager {
             }
             ConfigApplication::ReloadFrom(staged) => match self.reload_config(&staged).await {
                 Ok(()) => {
+                    if let Err(error) = crate::core::service::confirm_runtime_reload().await {
+                        logging!(warn, Type::Core, "Could not confirm the runtime reload: {error}");
+                    }
                     tracing::Span::current().record("outcome", "staged");
                     crate::core::service::request_runtime_provider_sync(timing::RUNTIME_PROVIDER_SYNC_DELAY);
                     return Ok(());

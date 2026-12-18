@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MoonSage 新加，2026-11。92 出 Linux 包的结构测试（moonsage 仓库 docs/client/linux-desktop-方案.md E3、E4、E6、E7，B1、B2 的离线部分）：
 // 和 Clash Verge 的 deb 并存不撞（不 conflicts/replaces、主程序和内核改名、scheme）、只出 deb（oss-ci-release-signing 起
-// amd64、arm64 两种）、Depends 补全、polkit 的两个动作、prebuild 钉 linux-amd64 和 linux-arm64、检查脚本有 Linux 段。
+// amd64、arm64 两种）、Depends 补全、polkit 的三个动作、prebuild 钉 linux-amd64 和 linux-arm64、检查脚本有 Linux 段。
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -114,21 +114,27 @@ describe('deb 的包名（E11 的 apt remove moonsage）', () => {
   })
 })
 
-describe('polkit 的两个动作（E3）', () => {
+describe('polkit 的三个动作（E3）', () => {
   const policy = read(POLICY)
   const actions = [
     ...policy.matchAll(/<action id="([^"]+)">([\s\S]*?)<\/action>/g),
   ]
 
-  it('setup 注到 deb 里那份 moonsage，run 注到装好的 /usr/local/bin/moonsage', () => {
+  it('更新和设置各认一个固定子命令，run 认装好的命令行', () => {
     expect(actions.map((a) => a[1])).toEqual([
+      'io.github.je00.moonsage.update',
       'io.github.je00.moonsage.setup',
       'io.github.je00.moonsage.run',
     ])
-    expect(actions[0][2]).toContain(
-      '<annotate key="org.freedesktop.policykit.exec.path">/usr/lib/MoonSage/resources/moonsage/moonsage</annotate>',
-    )
-    expect(actions[1][2]).toContain(
+    for (const [i, cmd] of ['desktop-update', 'desktop-setup'].entries()) {
+      expect(actions[i][2]).toContain(
+        '<annotate key="org.freedesktop.policykit.exec.path">/usr/lib/MoonSage/resources/moonsage/moonsage</annotate>',
+      )
+      expect(actions[i][2]).toContain(
+        `<annotate key="org.freedesktop.policykit.exec.argv1">${cmd}</annotate>`,
+      )
+    }
+    expect(actions[2][2]).toContain(
       '<annotate key="org.freedesktop.policykit.exec.path">/usr/local/bin/moonsage</annotate>',
     )
   })

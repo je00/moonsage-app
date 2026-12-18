@@ -1,17 +1,12 @@
-use dark_light::{Mode as SystemTheme, detect as detect_system_theme};
-use tauri::utils::config::Color;
+use tauri::WebviewWindow;
 use tauri::webview::PageLoadEvent;
-use tauri::{Theme, WebviewWindow};
 
-use crate::{config::Config, core::handle, utils::resolve::window_script::build_window_initial_script};
+use crate::{
+    config::Config, core::handle, moonsage::window_theme, utils::resolve::window_script::build_window_initial_script,
+};
 #[cfg(target_os = "macos")]
 use clash_verge_logging::logging;
 use clash_verge_logging::{Type, logging_error};
-
-const DARK_BACKGROUND_COLOR: Color = Color(46, 48, 61, 255); // #2E303D
-const LIGHT_BACKGROUND_COLOR: Color = Color(245, 245, 245, 255); // #F5F5F5
-const DARK_BACKGROUND_HEX: &str = "#2E303D";
-const LIGHT_BACKGROUND_HEX: &str = "#F5F5F5";
 
 const DEFAULT_WIDTH: f64 = 940.0;
 const DEFAULT_HEIGHT: f64 = 700.0;
@@ -50,31 +45,9 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
     let config = Config::verge().await;
     let latest = config.latest_arc();
     let start_page = latest.start_page.as_deref().unwrap_or("/");
-    let initial_theme_mode = match latest.theme_mode.as_deref() {
-        Some("dark") => "dark",
-        Some("light") => "light",
-        _ => "system",
-    };
-
-    let resolved_theme = match initial_theme_mode {
-        "dark" => Some(Theme::Dark),
-        "light" => Some(Theme::Light),
-        _ => None,
-    };
-
-    let prefers_dark_background = match resolved_theme {
-        Some(Theme::Dark) => true,
-        Some(Theme::Light) => false,
-        _ => !matches!(detect_system_theme().ok(), Some(SystemTheme::Light)),
-    };
-
-    let background_color = if prefers_dark_background {
-        DARK_BACKGROUND_COLOR
-    } else {
-        LIGHT_BACKGROUND_COLOR
-    };
-
-    let initial_script = build_window_initial_script(initial_theme_mode, DARK_BACKGROUND_HEX, LIGHT_BACKGROUND_HEX);
+    let initial_theme_mode = latest.theme_mode.as_deref().unwrap_or("system");
+    let (resolved_theme, background_color) = window_theme::initial(initial_theme_mode, dark_light::detect);
+    let initial_script = build_window_initial_script(initial_theme_mode);
 
     let mut builder = tauri::WebviewWindowBuilder::new(
         app_handle,
@@ -104,10 +77,22 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
     }
 
     builder = builder.background_color(background_color);
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent);
+    }
 
     match builder.build() {
         Ok(window) => {
+            #[cfg(not(target_os = "windows"))]
             logging_error!(Type::Window, window.set_background_color(Some(background_color)));
+            #[cfg(target_os = "macos")]
+            logging_error!(Type::Window, window_theme::install(&window));
+            #[cfg(target_os = "windows")]
+            logging_error!(
+                Type::Window,
+                window.theme().and_then(|theme| window_theme::apply(&window, theme))
+            );
             restore_default_size_if_needed(&window);
             // A new page supersedes any reload marker left by the old window.
             #[cfg(target_os = "macos")]

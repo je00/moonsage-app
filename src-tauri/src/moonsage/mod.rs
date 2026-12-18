@@ -24,7 +24,10 @@ pub mod leftover_win;
 pub mod linux_apart;
 pub mod linux_desktop;
 pub mod linux_privileged_args;
+#[cfg(any(target_os = "linux", all(test, unix)))]
+pub(crate) mod linux_update;
 pub mod migrate;
+pub(crate) mod pac_handoff;
 pub mod poller;
 pub mod privileged;
 mod privileged_args;
@@ -32,7 +35,11 @@ mod privileged_args;
 mod privileged_linux;
 #[cfg(windows)]
 mod privileged_win;
+pub(crate) mod reattach;
+#[cfg(test)]
+mod reattach_tests;
 pub mod refresh;
+mod service_update;
 pub mod settings;
 pub mod tray_icon;
 pub mod tray_ks;
@@ -44,3 +51,6 @@ pub mod tray_text;
 #[cfg(target_os = "linux")]
 pub mod tun_watch_linux;
 pub mod update_sources;
+#[cfg(all(target_os = "macos", feature = "moonsage-e2e"))]
+pub mod window_probe;
+pub mod window_theme;

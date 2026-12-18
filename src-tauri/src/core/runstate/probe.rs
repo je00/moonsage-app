@@ -39,8 +39,24 @@ pub enum CurrentServiceProbe {
     Unavailable,
 }
 
-/// Require the bundled Service version as well as a usable protocol.
+/// MoonSage: a different build is an update hint. Keep upstream's protocol and core checks.
 pub fn classify_service_version_reply(reply: &ServiceVersionReply) -> ServiceVersionCheck {
+    if let Some(info) = &reply.protocol
+        && reply.code == 0
+        && info.build_version != SERVICE_VERSION
+        && info.supports_client(ProtocolVersion::current(), MIN_REQUIRED_SERVICE_REVISION)
+    {
+        let mut compatible = reply.clone();
+        if let Some(protocol) = &mut compatible.protocol {
+            protocol.build_version = SERVICE_VERSION.to_owned();
+        }
+        return classify_bundled_service_version_reply(&compatible);
+    }
+    classify_bundled_service_version_reply(reply)
+}
+
+/// Require the bundled Service version as well as a usable protocol.
+fn classify_bundled_service_version_reply(reply: &ServiceVersionReply) -> ServiceVersionCheck {
     let client = ProtocolVersion::current();
     if reply.code == 0
         && reply.protocol.as_ref().is_some_and(|info| {
@@ -131,6 +147,50 @@ mod tests {
             ServiceVersionCheck::Ready
         );
         assert_eq!(probe_outcome(&ready_reply()), CurrentServiceProbe::Ready);
+    }
+
+    #[test]
+    fn a_different_build_is_ready_only_with_a_compatible_protocol_and_approved_core() {
+        let mut older = ProtocolInfo::current();
+        older.build_version = "previous".into();
+        older.protocol.revision = MIN_REQUIRED_SERVICE_REVISION;
+        let mut reply = ServiceVersionReply {
+            protocol: Some(older.clone()),
+            ..ready_reply()
+        };
+        assert_eq!(classify_service_version_reply(&reply), ServiceVersionCheck::Ready);
+        assert_eq!(probe_outcome(&reply), CurrentServiceProbe::Ready);
+        assert_eq!(reply.protocol.as_ref(), Some(&older));
+
+        reply.core = Some(clash_verge_service_ipc::CoreAvailability::DigestMismatch);
+        assert_eq!(probe_outcome(&reply), CurrentServiceProbe::Unavailable);
+        reply.core = ready_reply().core;
+        reply.code = 7;
+        assert_eq!(probe_outcome(&reply), CurrentServiceProbe::VersionMismatch);
+        reply.code = 0;
+        for info in [
+            ProtocolInfo {
+                protocol: ProtocolVersion {
+                    epoch: older.protocol.epoch + 1,
+                    ..older.protocol
+                },
+                ..older.clone()
+            },
+            ProtocolInfo {
+                protocol: ProtocolVersion {
+                    revision: MIN_REQUIRED_SERVICE_REVISION - 1,
+                    ..older.protocol
+                },
+                ..older.clone()
+            },
+            ProtocolInfo {
+                min_client_revision: ProtocolVersion::current().revision + 1,
+                ..older
+            },
+        ] {
+            reply.protocol = Some(info);
+            assert_eq!(probe_outcome(&reply), CurrentServiceProbe::VersionMismatch);
+        }
     }
 
     #[test]

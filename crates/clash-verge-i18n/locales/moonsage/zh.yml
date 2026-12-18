@@ -1,6 +1,9 @@
 # MoonSage 新加，2026-11（Z8j）。App 后端（Rust）的 MoonSage 文案；rust-i18n 递归读 locales/、按文件名认语言（这份是 zh），
 # 并进上游的 zh.yml，不改上游的文件；放子目录是让上游的 pnpm i18n:check 不把它当成一种语言。前端的文案在 src/locales/*/moonsage.json。别的语言照 fallback 用英文。
 moonsage:
+  serviceUpdate:
+    required: "后台服务需要更新"
+    available: "后台组件有更新，约断 1 秒"
   listSep: 、
   leftover:
     notify:
@@ -13,6 +16,7 @@ moonsage:
       notRestored: 上次 MoonSage 没正常退出，系统代理还指着它、没改回：到 Windows 设置 → 网络和 Internet → 代理里关掉「使用代理服务器」
   # Z8k：托盘「内网」一组和断网保护那几项、托盘提示里断网保护那一句（Z8k 方案）。{x} 是占位
   tray:
+    quitKeepAlive: "退出但保持联网"
     intranet:
       error: 内网：{message}
       notYet: 内网：还没连上 moonsaged

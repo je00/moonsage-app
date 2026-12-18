@@ -2,7 +2,6 @@
 // MoonSage 新加，2026-11。文件的 sha256，照文件缓存（92b 复看低 N5）：Linux 的设置页开着时每几秒比一次 deb 里的
 // /usr/bin/moonsage-service、/usr/bin/moonsage-mihomo（几十 MB）。照设备号、inode、大小、修改时间、ctime 缓存，变了才重算
 // （ctime 普通用户改不了；这两个文件都是 root 的）。特权服务那边同样的做法在它的 core/installation.rs。
-#![cfg_attr(not(target_os = "linux"), allow(dead_code))] // 只有 Linux 调；unix 上都测
 
 #[cfg(unix)] // 模块本身只给 unix 编（mod.rs）；这里照 WA1 的结构题再写一遍
 use std::os::unix::fs::MetadataExt as _;

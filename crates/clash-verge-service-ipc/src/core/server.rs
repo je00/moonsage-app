@@ -633,6 +633,9 @@ async fn enter_owner_lifecycle(
     }
 }
 
+#[path = "reattach.rs"]
+mod reattach;
+
 fn create_ipc_router() -> Result<Router> {
     let router = Router::new()
         .get(IpcCommand::Magic.as_ref(), |ctx| async move {
@@ -695,6 +698,8 @@ fn create_ipc_router() -> Result<Router> {
                 Err(error) => service_unavailable(format!("Failed to collect service status: {error:#}")),
             }
         })
+        .post(IpcCommand::Reattach.as_ref(), reattach::handle)
+        .put(IpcCommand::ConfirmReload.as_ref(), reattach::confirm_reload)
         .post(IpcCommand::StartClash.as_ref(), |ctx| async move {
             let handler_deadline = Instant::now() + IPC_HANDLER_TIMEOUT;
             trace!("Received StartClash command");
@@ -825,7 +830,7 @@ fn create_ipc_router() -> Result<Router> {
                     ControlFlow::Continue(guard) => guard,
                     ControlFlow::Break(response) => return response,
                 };
-            match stage_runtime(&owner, &request.payload).await {
+            match stage_runtime(&owner, &request.payload, request.session.generation).await {
                 Ok(outcome) => ok_json(outcome),
                 Err(error) => service_error(error),
             }

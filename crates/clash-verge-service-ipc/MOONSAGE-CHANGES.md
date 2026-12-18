@@ -8,22 +8,42 @@
 
 每个文件改了哪几行，见 git 历史（`git log -- crates/clash-verge-service-ipc/<文件>`）。
 
+- Cargo.lock
 - Cargo.toml
 - resources/info.plist.tmpl
 - resources/installer.nsi
 - src/bin/install_service.rs
+- src/bin/installer/current.rs（MoonSage 新加）
+- src/bin/installer/health.rs（MoonSage 新加）
+- src/bin/installer/linux_update.rs（MoonSage 新加）
+- src/bin/installer/mac_job.rs（MoonSage 新加）
+- src/bin/installer/rollback_tests.rs（MoonSage 新加）
+- src/bin/installer/rollout.rs（MoonSage 新加）
+- src/bin/installer/unix_update.rs（MoonSage 新加）
+- src/bin/installer/win_files.rs（MoonSage 新加）
+- src/bin/installer/win_job.rs（MoonSage 新加）
+- src/bin/installer/win_update.rs（MoonSage 新加）
 - src/bin/service.rs
 - src/bin/shared/mod.rs
 - src/bin/uninstall_service.rs
 - src/channel.rs
 - src/client/mod.rs
 - src/core/auth.rs
+- src/core/command.rs
 - src/core/desired.rs
 - src/core/installation.rs
+- src/core/launch.rs（MoonSage 新加）
 - src/core/manager.rs
+- src/core/mod.rs
+- src/core/owner.rs
 - src/core/paths.rs
 - src/core/paths/windows.rs
+- src/core/proxy.rs
+- src/core/reattach.rs（MoonSage 新加）
+- src/core/runtime.rs
+- src/core/runtime_generation/staging.rs
 - src/core/server.rs
+- src/core/status.rs
 - src/core/structure.rs
 - src/execution.rs
 - src/execution_windows.rs
@@ -31,3 +51,4 @@
 - src/lib.rs
 - src/management.rs
 - tests/test_installer_arguments.rs
+- tests/test_owner_lifecycle.rs

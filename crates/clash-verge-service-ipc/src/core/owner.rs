@@ -23,6 +23,7 @@ impl ServiceOwnerGuard {
     fn new(mut file: File, paths: ServicePaths) -> Result<Self> {
         let pid = std::process::id();
         write_owner_metadata(&mut file, &paths, pid)?;
+        super::launch::record();
         Ok(Self {
             _file: Some(file),
             paths,

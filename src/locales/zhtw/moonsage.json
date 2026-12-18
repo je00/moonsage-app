@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "內 網"
   },
+  "serviceUpdate": {
+    "required": "背景服務需要更新",
+    "available": "背景元件有更新，網路將中斷約 1 秒",
+    "apply": "立即更新",
+    "later": "稍後"
+  },
   "time": {
     "secondsAgo": "{{n}} 秒前",
     "minutesAgo": "{{n}} 分鐘前",
@@ -42,7 +48,7 @@
       "inUse": "在用",
       "standby": "待命",
       "standbyTcp": "待命 · 不佔隧道",
-      "unavailable": "沒裝 wstunnel，用不了",
+      "unavailable": "用不了：檔案裡沒有，或 wstunnel 不在",
       "down": "不通",
       "off": "斷開"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "正在啟動 MoonSage 服務（moonsaged），啟動好了這裡自動往下走，一般要十幾秒。",
     "codeOnly": "此二維碼包含登記碼。",
     "secretCode": "登記碼及二維碼須長期保密。請當面掃描，或直接貼到自己的面板或 SSH 工作階段。請勿截圖或透過聊天工具轉傳。",
     "startOffline": "離線匯入",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "僅更新 App 且背景服務支援接管時，重新啟動會保留代理連線。手動更換應用程式前，請在系統匣選擇「結束但保持連線」。",
     "mirror": "更新鏡像位址",
     "mirrorTip": "選填，給連不上 GitHub 的網路用：填一個 https 基底位址，那裡放著和 GitHub 發布頁一樣的檔案（含 latest.json）。先試它，不行再試 GitHub；更新包照樣核對簽章。",
     "mirrorInvalid": "更新鏡像位址要以 https:// 開頭，不能帶 ?、# 或帳號"

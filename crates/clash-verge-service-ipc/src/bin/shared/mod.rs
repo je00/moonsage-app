@@ -100,7 +100,7 @@ pub(crate) fn record_core_firewall_rule(core: &std::path::Path) -> Result<(), Er
 }
 
 #[cfg(windows)]
-fn netsh_path() -> Result<std::path::PathBuf, Error> {
+pub(crate) fn netsh_path() -> Result<std::path::PathBuf, Error> {
     use std::os::windows::ffi::OsStringExt as _;
     use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 

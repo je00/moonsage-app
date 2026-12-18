@@ -1,4 +1,5 @@
 use crate::core::notify::NoticeStatus;
+use crate::moonsage::reattach::{self, ServiceStart};
 use crate::utils::dirs;
 use crate::{
     config::{Config, runtime::IRuntime},
@@ -100,7 +101,10 @@ fn app_data_owner_command(credentials: &OwnerCredentials) -> Option<String> {
 /// They are discarded with that session rather than cached across service upgrades.
 #[derive(Clone)]
 struct ActiveServiceSession {
+    config_sha256: String,
+    staged_config_sha256: Option<String>,
     proof: OwnerSessionProof,
+    supports_reattach: bool,
     supports_runtime_staging: bool,
     supports_runtime_file_read: bool,
     supports_runtime_geo_read: bool,
@@ -110,6 +114,13 @@ fn generate_service_session_token() -> Result<String> {
     let mut bytes = [0_u8; 32];
     getrandom::fill(&mut bytes).context("failed to generate service owner session")?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+pub(crate) fn active_config_digest() -> Option<String> {
+    ACTIVE_SERVICE_SESSION
+        .lock()
+        .as_ref()
+        .map(|session| session.config_sha256.clone())
 }
 
 pub(crate) fn active_service_session() -> Result<OwnerSessionProof> {
@@ -148,6 +159,7 @@ pub(crate) fn clear_active_service_session() {
 
 #[derive(Clone, Copy, Default)]
 struct ServiceCapabilities {
+    reattach: bool,
     runtime_staging: bool,
     runtime_file_read: bool,
     runtime_geo_read: bool,
@@ -156,6 +168,7 @@ struct ServiceCapabilities {
 impl ServiceCapabilities {
     const fn of(info: &ProtocolInfo) -> Self {
         Self {
+            reattach: info.supports_reattach(),
             runtime_staging: info.supports_runtime_staging(),
             runtime_file_read: info.supports_runtime_file_read(),
             runtime_geo_read: info.supports_runtime_geo_read(),
@@ -900,10 +913,34 @@ pub(super) async fn stage_runtime_by_service(config_file: &Path) -> Result<Stage
             message: response.message,
         });
     }
+    if matches!(response.data, Some(StageRuntimeOutcome::Staged { .. })) {
+        let digest = runtime.config_sha256();
+        if let Some(active) = ACTIVE_SERVICE_SESSION.lock().as_mut()
+            && active.proof == session
+        {
+            active.staged_config_sha256 = Some(digest);
+        }
+    }
     response
         .data
         .map(StageRequest::Answered)
         .context("Clash Verge Service 未返回运行时暂存结果")
+}
+
+pub(super) async fn confirm_runtime_reload() -> Result<()> {
+    let (session, digest) = match ACTIVE_SERVICE_SESSION.lock().as_mut() {
+        Some(active) => {
+            active.config_sha256 = active.staged_config_sha256.take().context("missing staged digest")?;
+            if !active.supports_reattach {
+                return Ok(());
+            }
+            (active.proof.clone(), active.config_sha256.clone())
+        }
+        None => bail!("service owner session is not active"),
+    };
+    let response = clash_verge_service_ipc::confirm_reload(&current_owner_credentials()?, &session, &digest).await?;
+    anyhow::ensure!(response.code == 0, "{}", response.message);
+    Ok(())
 }
 
 #[derive(Debug)]
@@ -947,7 +984,7 @@ pub(super) fn record_residual_service(error: &anyhow::Error) {
 
 /// 尝试使用服务启动core
 #[tracing::instrument(skip_all, level = "info", fields(generation = tracing::field::Empty, staging = tracing::field::Empty, code = tracing::field::Empty, outcome = tracing::field::Empty))]
-pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<()> {
+pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<ServiceStart> {
     clear_active_service_session();
 
     let credentials = current_owner_credentials()?;
@@ -959,6 +996,9 @@ pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<()
         macos_proxy: None,
     };
 
+    if let Some(outcome) = reattach::try_reattach(&credentials, &request).await {
+        return Ok(outcome);
+    }
     let response = match clash_verge_service_ipc::start_clash(&credentials, &request).await {
         Ok(response) => response,
         Err(error) => {
@@ -1000,14 +1040,24 @@ pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<()
     }
 
     let result = response.data.context("Clash Verge Service 未返回会话信息")?;
-    tracing::Span::current().record("generation", result.session.generation);
+    activate_service_session(
+        result.session.generation,
+        proposed_session_token,
+        request.runtime.config_sha256(),
+    )
+    .await;
+    Ok(ServiceStart::Started)
+}
+
+pub(crate) async fn activate_service_session(generation: u64, token: String, config_sha256: String) {
+    tracing::Span::current().record("generation", generation);
     let capabilities = probe_service_capabilities().await;
     tracing::Span::current().record("staging", capabilities.runtime_staging);
     *ACTIVE_SERVICE_SESSION.lock() = Some(ActiveServiceSession {
-        proof: OwnerSessionProof {
-            generation: result.session.generation,
-            token: proposed_session_token,
-        },
+        config_sha256,
+        staged_config_sha256: None,
+        proof: OwnerSessionProof { generation, token },
+        supports_reattach: capabilities.reattach,
         supports_runtime_staging: capabilities.runtime_staging,
         supports_runtime_file_read: capabilities.runtime_file_read,
         supports_runtime_geo_read: capabilities.runtime_geo_read,
@@ -1022,14 +1072,12 @@ pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<()
     logging!(
         info,
         Type::Service,
-        "服务成功启动核心 (session generation {})",
-        result.session.generation
+        "Service core session active (generation {generation})"
     );
-    Ok(())
 }
 
 // 以服务启动core
-pub(super) async fn run_core_by_service(config_file: &Path) -> Result<()> {
+pub(super) async fn run_core_by_service(config_file: &Path) -> Result<ServiceStart> {
     SERVICE_MANAGER.refresh().await?;
 
     let status = SERVICE_MANAGER.current().await;
@@ -1710,12 +1758,35 @@ const OWNER_MONITOR_INTERVAL: Duration = Duration::from_secs(5);
 /// Mirrors `OwnerWatch`'s tolerance, for the log line only.
 const SUSTAINED_OWNER_SAMPLES: u8 = 3;
 
+// The installer allows 12s for the trial image and 12s for rollback.
+#[cfg(any(windows, test))]
+pub(crate) const WINDOWS_PIPE_GRACE: Duration = Duration::from_secs(30);
+
+#[cfg(any(windows, test))]
+#[derive(Default)]
+struct WindowsPipeLoss {
+    since: Option<std::time::Instant>,
+    was_stopped: bool,
+}
+
+#[cfg(any(windows, test))]
+impl WindowsPipeLoss {
+    fn confirmed(&mut self, now: std::time::Instant, stopped: bool) -> bool {
+        // SCM can briefly report Stopped between images, or Running without IPC.
+        let since = *self.since.get_or_insert(now);
+        let was_stopped = std::mem::replace(&mut self.was_stopped, stopped);
+        (was_stopped && stopped) || now.duration_since(since) >= WINDOWS_PIPE_GRACE
+    }
+}
+
 fn start_owner_monitor() {
     let generation = OWNER_MONITOR_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
     AsyncHandler::spawn(move || async move {
         logging!(debug, Type::Service, "owner monitor started (generation {generation})");
         let mut watch = OwnerWatch::new();
         let mut core_restarts = None;
+        #[cfg(windows)]
+        let mut pipe_loss = WindowsPipeLoss::default();
         loop {
             tokio::time::sleep(OWNER_MONITOR_INTERVAL).await;
             if OWNER_MONITOR_GENERATION.load(Ordering::Acquire) != generation {
@@ -1736,9 +1807,16 @@ fn start_owner_monitor() {
             }
 
             #[cfg(windows)]
-            if clash_verge_service_ipc::is_ipc_pipe_missing() {
-                recover_after_owner_loss(generation, OwnerRecoveryReason::TransportFailure, None).await;
-                break;
+            {
+                if clash_verge_service_ipc::is_ipc_pipe_missing() {
+                    let stopped = matches!(tokio::task::spawn_blocking(service_stop_reason).await, Ok(Ok(Some(_))));
+                    if pipe_loss.confirmed(std::time::Instant::now(), stopped) {
+                        recover_after_owner_loss(generation, OwnerRecoveryReason::TransportFailure, None).await;
+                        break;
+                    }
+                    continue;
+                }
+                pipe_loss = WindowsPipeLoss::default();
             }
 
             let (sample, status) = read_owner_sample().await;
@@ -1949,7 +2027,7 @@ async fn clear_proxy_after_owner_loss() {
     }
 }
 
-/// Waits for a repaired service, preserving readable rejection details but classifying sustained
+/// Waits for the service, preserving readable rejection details but classifying sustained
 /// silence as unavailable.
 #[tracing::instrument(skip_all, level = "info", fields(attempts = tracing::field::Empty, interval_ms = tracing::field::Empty, outcome = tracing::field::Empty))]
 async fn wait_for_service_ipc() -> Result<()> {
@@ -2010,6 +2088,17 @@ impl ServiceManager {
     pub async fn detect_startup_status(&self) {
         if cfg!(feature = "dev-sidecar") {
             RUN_STATE.accept_sidecar();
+            return;
+        }
+        reattach::prepare_startup();
+        // launchd's helper publishes its PID before restoring the core, but listens only after restoration finishes.
+        #[cfg(target_os = "macos")]
+        if let Ok(paths) = clash_verge_service_ipc::service_paths()
+            && paths.pid_file_path().is_file()
+            && !paths.ipc_path().exists()
+            && matches!(macos_service_install_marker_exists(), Ok(true))
+        {
+            let _ = wait_for_service_ipc().await;
             return;
         }
         RUN_STATE.observe_current_health().await;
@@ -2176,7 +2265,7 @@ pub static SERVICE_MANAGER: ServiceManager = ServiceManager;
 #[allow(clippy::expect_used, clippy::panic, reason = "tests assert by panicking")]
 mod tests {
     use super::{
-        ServiceHealth, ServiceStatus, capture_generation_before, claim_owner_recovery_generation,
+        ServiceHealth, ServiceStatus, WindowsPipeLoss, capture_generation_before, claim_owner_recovery_generation,
         generate_service_session_token, mark_service_unavailable_after_owner_loss, owner_recovery_policy,
         service_core_path_for, session_matches_status,
     };
@@ -2190,6 +2279,7 @@ mod tests {
     use std::{
         path::{Path, PathBuf},
         sync::atomic::{AtomicU64, Ordering},
+        time::{Duration, Instant},
     };
 
     /// A Run State backed by a scripted environment, so these tests never touch the global.
@@ -2395,6 +2485,22 @@ mod tests {
         assert_eq!(std::fs::read(&selected)?, b"selected core");
         assert_eq!(std::fs::read(&symlink_target)?, b"target bytes");
         Ok(())
+    }
+
+    #[test]
+    fn windows_pipe_loss_requires_a_sustained_stop_or_timeout() {
+        let start = Instant::now();
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut loss = WindowsPipeLoss::default();
+        for (seconds, stopped) in [(0, true), (5, false), (10, false), (15, true)] {
+            assert!(!loss.confirmed(at(seconds), stopped));
+        }
+        assert!(loss.confirmed(at(20), true));
+
+        let mut silent = WindowsPipeLoss::default();
+        assert!(!silent.confirmed(start, false));
+        assert!(!silent.confirmed(at(25), false));
+        assert!(silent.confirmed(at(30), false));
     }
 
     #[test]

@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "Layanan latar belakang perlu diperbarui"
+    available: "Pembaruan komponen latar belakang tersedia. Koneksi akan terputus sekitar 1 detik."
   tray:
+    quitKeepAlive: "Keluar dan tetap terhubung"
     ks:
       noProxy: "Kill switch membutuhkan proksi"
       proxyRemoved: "Kill switch aktif. Nonaktifkan untuk akses langsung."

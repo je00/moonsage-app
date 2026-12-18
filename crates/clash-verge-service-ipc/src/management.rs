@@ -291,9 +291,9 @@ pub fn prepare_install_if_requested() -> Result<bool> {
     let runtime = tokio::runtime::Runtime::new()?;
     let verified = |status: &crate::InstallationStatus| {
         status.satisfies(&requirements)
-            && service_digest
-                .as_ref()
-                .is_none_or(|digest| digest == &status.service_sha256)
+            && service_digest.as_ref().is_none_or(|digest| {
+                digest == &status.service_sha256 && status.running_service_matches && status.running_core_matches
+            })
     };
     if ensure
         && runtime
@@ -348,7 +348,7 @@ fn shell_quote(value: &std::ffi::OsStr) -> String {
 
 /// MoonSage（Z8g 独立审查中 1）：root 下跑安装程序的那一句。先 env -i（只留定死的 PATH 和 GID），再起干净的 shell
 /// cd / 后 exec；调用方的环境变量（含 BASH_FUNC_*）一个都带不进去。
-#[cfg(any(all(feature = "client", target_os = "macos"), test))]
+#[cfg(any(all(feature = "client", target_os = "macos"), all(unix, test)))]
 fn elevated_shell(installer: &Path, arguments: &[OsString], gid: u32) -> String {
     let mut shell = format!(
         "/usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin CLASH_VERGE_SERVICE_GID={gid} /bin/sh -c 'cd / && exec \"$0\" \"$@\"' {}",
@@ -475,6 +475,31 @@ fn windows_quote(value: &str) -> String {
     result
 }
 
+/// Read the SCM flag separately. QueryServiceConfigW only reports AutoStart.
+#[cfg(all(windows, feature = "standalone"))]
+pub fn windows_delayed_start(service: &platform_lib::service::Service) -> platform_lib::Result<bool> {
+    use windows_sys::Win32::System::Services::{
+        QueryServiceConfig2W, SERVICE_CONFIG_DELAYED_AUTO_START_INFO, SERVICE_DELAYED_AUTO_START_INFO,
+    };
+    let mut flag = SERVICE_DELAYED_AUTO_START_INFO::default();
+    let mut needed = 0;
+    // SAFETY: the borrowed service keeps the handle valid and the buffer is
+    // exactly the structure required for this information level.
+    let ok = unsafe {
+        QueryServiceConfig2W(
+            service.raw_handle(),
+            SERVICE_CONFIG_DELAYED_AUTO_START_INFO,
+            std::ptr::from_mut(&mut flag).cast(),
+            std::mem::size_of_val(&flag) as u32,
+            &mut needed,
+        )
+    };
+    if ok == 0 {
+        return Err(platform_lib::Error::Winapi(std::io::Error::last_os_error()));
+    }
+    Ok(flag.fDelayedAutostart != 0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -552,6 +577,8 @@ mod tests {
         let reason = "path C:\\用户\\core is writable by Everyone\npermissions rejected";
         let failure = InstallationVerificationError {
             status: crate::InstallationStatus {
+                running_service_matches: true,
+                running_core_matches: true,
                 service_sha256: "service digest".into(),
                 protocol: crate::ProtocolInfo::current(),
                 cores: vec![crate::CoreInspection {

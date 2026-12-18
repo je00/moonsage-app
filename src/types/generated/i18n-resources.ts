@@ -653,6 +653,7 @@ export interface TranslationResources {
         renew: string
         scan: string
         secretCode: string
+        starting: string
         startOffline: string
         steps: {
           connect: string
@@ -932,6 +933,12 @@ export interface TranslationResources {
         label: string
         list: string
       }
+      serviceUpdate: {
+        apply: string
+        available: string
+        later: string
+        required: string
+      }
       time: {
         daysAgo: string
         hoursAgo: string
@@ -939,6 +946,7 @@ export interface TranslationResources {
         secondsAgo: string
       }
       update: {
+        handoff: string
         mirror: string
         mirrorInvalid: string
         mirrorTip: string

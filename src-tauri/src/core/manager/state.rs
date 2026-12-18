@@ -1,6 +1,7 @@
 #[cfg(test)]
 use super::claim_core_readiness_generation;
 use super::{CoreManager, PROFILE_SELECTIONS_PENDING_COMMIT, RunningMode};
+use crate::moonsage::reattach::ServiceStart;
 use crate::utils::retry::{RetryError, RetryPolicy, retry};
 use crate::{
     AsyncHandler,
@@ -53,10 +54,10 @@ async fn retry_service_start<Start, StartFuture>(
     attempts: usize,
     retry_delay: std::time::Duration,
     mut start: Start,
-) -> Result<()>
+) -> Result<ServiceStart>
 where
     Start: FnMut() -> StartFuture + Send,
-    StartFuture: std::future::Future<Output = Result<()>> + Send,
+    StartFuture: std::future::Future<Output = Result<ServiceStart>> + Send,
 {
     let attempts = NonZeroUsize::new(attempts).ok_or_else(|| anyhow::anyhow!("service start failed"))?;
     retry(RetryPolicy::fixed(attempts, retry_delay), |attempt| {
@@ -358,35 +359,29 @@ impl CoreManager {
             .mihomo()
             .update_socket_path(dirs::path_to_str(&service_ipc)?.to_owned())?;
 
-        self.start_core_by_service_with_config(&config_file).await
+        if self.start_core_by_service_with_config(&config_file).await? == ServiceStart::ConfigChanged {
+            self.apply_config_by_service(&config_file).await?;
+        }
+        Ok(())
     }
 
     #[tracing::instrument(skip_all, level = "info", fields(config_file = %config_file.display()))]
-    pub(super) async fn start_core_by_service_with_config(&self, config_file: &Path) -> Result<()> {
-        // 交接时等待 sidecar 释放 ext-controller 通道。
+    pub(super) async fn start_core_by_service_with_config(&self, config_file: &Path) -> Result<ServiceStart> {
+        use crate::constants::timing;
         #[cfg(target_os = "windows")]
-        {
-            use crate::constants::timing;
-            retry_service_start(timing::SERVICE_START_RETRIES, timing::SERVICE_START_RETRY_DELAY, || {
-                service::run_core_by_service(config_file)
-            })
-            .await?;
-            self.mark_core_ready();
-            self.core_started(RunningMode::Service);
-            self.restore_selected_nodes().await;
-            service::request_runtime_provider_sync(timing::RUNTIME_PROVIDER_SYNC_DELAY);
-            Ok(())
-        }
-
+        let outcome = retry_service_start(timing::SERVICE_START_RETRIES, timing::SERVICE_START_RETRY_DELAY, || {
+            service::run_core_by_service(config_file)
+        })
+        .await?;
         #[cfg(not(target_os = "windows"))]
-        {
-            service::run_core_by_service(config_file).await?;
-            self.mark_core_ready();
-            self.core_started(RunningMode::Service);
+        let outcome = service::run_core_by_service(config_file).await?;
+        self.mark_core_ready();
+        self.core_started(RunningMode::Service);
+        if outcome == ServiceStart::Started {
             self.restore_selected_nodes().await;
-            service::request_runtime_provider_sync(crate::constants::timing::RUNTIME_PROVIDER_SYNC_DELAY);
-            Ok(())
         }
+        service::request_runtime_provider_sync(timing::RUNTIME_PROVIDER_SYNC_DELAY);
+        Ok(outcome)
     }
 
     pub(super) async fn stop_core_by_service(&self) -> Result<()> {

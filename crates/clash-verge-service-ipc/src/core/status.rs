@@ -22,6 +22,16 @@ pub async fn service_status_snapshot(owner: &AuthenticatedOwner) -> Result<Servi
     };
 
     let core_pid = core.as_ref().and_then(|core| core.core_pid);
+    let core_sha256 = if let Some(pid) = core_pid {
+        super::runtime::read_core_runtime_record()
+            .await
+            .ok()
+            .flatten()
+            .filter(|record| record.pid == pid)
+            .and_then(|record| record.core_sha256)
+    } else {
+        None
+    };
     let service_state = effective_service_state(
         reported_service_state,
         reported_core_state,
@@ -35,6 +45,7 @@ pub async fn service_status_snapshot(owner: &AuthenticatedOwner) -> Result<Servi
         active_generation,
         service_state,
         core_pid,
+        core_sha256,
         core_started_at: core.as_ref().and_then(|core| core.core_started_at),
         last_core_exit_reason: core.as_ref().and_then(|core| core.last_core_exit_reason.clone()),
         restart_count: core.as_ref().map_or(0, |core| core.restart_count),

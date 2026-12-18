@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Необходимо обновить фоновую службу",
+    "available": "Доступно обновление фоновых компонентов. Соединение прервётся примерно на 1 секунду.",
+    "apply": "Обновить сейчас",
+    "later": "Позже"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "В этом QR-коде содержится код регистрации.",
     "secretCode": "Храните код регистрации и QR-код в секрете даже после сопряжения. Сканируйте при личной встрече либо вставляйте код прямо в свою панель или SSH-сеанс. Не пересылайте код в чатах и не делайте снимки экрана.",
     "startOffline": "Сопряжение без сети",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "Если обновляется только приложение и фоновая служба поддерживает эту функцию, соединения прокси сохраняются при перезапуске. Перед заменой приложения вручную выберите в трее «Выйти и сохранить подключение».",
     "mirror": "Зеркало обновлений",
     "mirrorTip": "Необязательно, для сетей без доступа к GitHub: https-адрес, где лежат те же файлы, что и в релизе на GitHub (включая latest.json). Сначала проверяется он, затем GitHub; подпись обновлений проверяется в любом случае.",
     "mirrorInvalid": "Адрес зеркала должен начинаться с https:// и не содержать ?, # или учётных данных"

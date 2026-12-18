@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "يجب تحديث خدمة الخلفية",
+    "available": "يتوفر تحديث لمكونات الخلفية. سينقطع الاتصال لمدة ثانية واحدة تقريبًا.",
+    "apply": "التحديث الآن",
+    "later": "لاحقًا"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "يحتوي رمز QR هذا على رمز التسجيل.",
     "secretCode": "احتفظ بسرية رمز التسجيل ورمز QR حتى بعد الإقران. امسحه حضورياً أو الصقه مباشرة في لوحتك أو جلسة SSH الخاصة بك. تجنب التقاط الشاشة وإعادة الإرسال في المحادثات.",
     "startOffline": "إقران دون اتصال",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "إذا اقتصر التحديث على التطبيق وكانت خدمة الخلفية تدعم ذلك، تظل اتصالات الوكيل مفتوحة عند إعادة التشغيل. لاستبدال التطبيق يدويًا، اختر «خروج مع إبقاء الاتصال» من علبة النظام.",
     "mirror": "مرآة التحديثات",
     "mirrorTip": "اختياري، للشبكات التي لا تصل إلى GitHub: عنوان أساسي https يحوي الملفات نفسها الموجودة في إصدار GitHub (ومنها latest.json). يُجرَّب أولاً ثم GitHub؛ ويُتحقَّق من توقيع التحديثات في الحالتين.",
     "mirrorInvalid": "يجب أن يبدأ عنوان المرآة بـ https:// وألا يحتوي على ? أو # أو بيانات اعتماد"

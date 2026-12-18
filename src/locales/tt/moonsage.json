@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "Фон хезмәтен яңартырга кирәк",
+    "available": "Фон компонентларын яңартып була. Тоташу якынча 1 секундка өзеләчәк.",
+    "apply": "Хәзер яңартырга",
+    "later": "Соңрак"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "Бу QR-кодта теркәү коды бар.",
     "secretCode": "Бәйләгәннән соң да теркәү кодын һәм QR-кодны сер итеп саклагыз. Кодны очрашканда сканлагыз яки турыдан-туры панелегезгә яисә SSH сеансына куегыз. Скриншот ясамагыз һәм чатка җибәрмәгез.",
     "startOffline": "Челтәрсез бәйләү",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "Кушымта гына яңартылса һәм фон хезмәте хупласа, яңадан эшләтеп җибәргәндә прокси тоташулары саклана. Кушымтаны кулдан алыштырыр алдыннан системалы трейда «Тоташуны саклап чыгу» пунктын сайлагыз.",
     "mirror": "Яңарту көзгесе",
     "mirrorTip": "Мәҗбүри түгел, GitHub-ка керә алмаган челтәрләр өчен: GitHub чыгарылышындагы шул ук файллар (latest.json белән) яткан https нигез адресы. Башта ул тикшерелә, аннары GitHub; яңартуларның имзасы һәрвакыт тикшерелә.",
     "mirrorInvalid": "Көзге адресы https:// белән башланырга һәм ?, # яки керү мәгълүматларын эчтәлекләмәскә тиеш"

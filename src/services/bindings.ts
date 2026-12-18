@@ -1871,6 +1871,8 @@ export type Snapshot_Deserialize = {
   status: Status_Deserialize | null
   error: ErrorView | null
   tray: TrayState
+  /**  有可选更新时，标识本次内核启动。更新完成后旧提示随内核失效。 */
+  service_update: string | null
   /**  问的时刻，毫秒 */
   at: number | null
 }
@@ -1880,6 +1882,8 @@ export type Snapshot_Serialize = {
   status: Status_Serialize | null
   error: ErrorView | null
   tray: TrayState
+  /**  有可选更新时，标识本次内核启动。更新完成后旧提示随内核失效。 */
+  service_update: string | null
   /**  问的时刻，毫秒 */
   at: number | null
 }

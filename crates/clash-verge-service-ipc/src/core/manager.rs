@@ -1,3 +1,4 @@
+use crate::OwnerIdentity;
 use crate::core::ClashConfig;
 use crate::core::logger::{LOG_RING, set_or_update_writer, write_core_line};
 use crate::core::process::process_identity;
@@ -5,7 +6,6 @@ use crate::core::reconcile::ensure_startup_reconciled;
 use crate::core::runtime::{CoreRuntimeRecord, remove_core_runtime_record, write_core_runtime_record};
 use crate::core::state::set_core_lifecycle_state;
 use crate::core::structure::ServiceLifecycleState;
-use crate::{OwnerIdentity, WriterConfig};
 use anyhow::{Context as _, Result, anyhow};
 use once_cell::sync::Lazy;
 use std::process::Stdio;
@@ -70,6 +70,7 @@ impl CoreExitInfo {
 }
 
 pub struct ChildGuard {
+    core_sha256: Option<String>,
     child: Option<Child>,
     readers: Vec<JoinHandle<()>>,
 }
@@ -300,11 +301,16 @@ fn non_zero_u64(value: u64) -> Option<u64> {
     (value != 0).then_some(value)
 }
 
-async fn write_runtime_record_for_config(pid: Option<u32>, config: &ClashConfig, context: &'static str) -> Result<()> {
-    let pid = pid.context("spawned core did not expose a process ID")?;
+async fn write_runtime_record_for_config(
+    child: &ChildGuard,
+    config: &ClashConfig,
+    context: &'static str,
+) -> Result<()> {
+    let pid = child.id().context("spawned core did not expose a process ID")?;
     let identity =
         process_identity(pid)?.with_context(|| format!("core process {pid} exited before runtime record {context}"))?;
     write_core_runtime_record(&CoreRuntimeRecord {
+        core_sha256: child.core_sha256.clone(),
         pid,
         ipc_path: config.core_config.core_ipc_path.clone(),
         identity,
@@ -313,9 +319,16 @@ async fn write_runtime_record_for_config(pid: Option<u32>, config: &ClashConfig,
     .with_context(|| format!("failed to write core runtime record {context}"))
 }
 
+#[derive(Default)]
+pub(super) struct ConfigDigests {
+    pub(super) applied: Option<String>,
+    pub(super) staged: Option<(u64, String)>,
+}
+
 pub struct CoreManager {
     running_pid: Arc<AtomicU32>,
     running_config: Mutex<Option<ClashConfig>>,
+    pub(super) config_digests: Arc<Mutex<ConfigDigests>>,
     core_start_time: Arc<Mutex<Option<Instant>>>,
     core_started_at: Arc<AtomicU64>,
     last_core_exit_reason: Arc<Mutex<Option<String>>>,
@@ -341,6 +354,7 @@ impl CoreManager {
         CoreManager {
             running_pid: Arc::new(AtomicU32::new(0)),
             running_config: Mutex::new(None),
+            config_digests: Arc::default(),
             core_start_time: Arc::new(Mutex::new(None)),
             core_started_at: Arc::new(AtomicU64::new(0)),
             last_core_exit_reason: Arc::new(Mutex::new(None)),
@@ -390,10 +404,7 @@ impl CoreManager {
         info!("Starting core with config: {:?}", config);
 
         prepare_core_ipc_socket(&config.core_config.core_ipc_path, &owner)?;
-        let args = core_args(&config);
-
-        let mut child_guard =
-            run_with_logging(&config.core_config.core_path, &args, &config.log_config, &owner).await?;
+        let mut child_guard = run_with_logging(&config, &owner, &self.config_digests).await?;
         let child_pid = child_guard.id();
 
         if let Err(error) = child_guard
@@ -408,7 +419,7 @@ impl CoreManager {
                 *self.core_start_time.lock().await = Some(Instant::now());
                 self.core_started_at.store(now_secs, Ordering::Relaxed);
                 if let Err(record_error) =
-                    write_runtime_record_for_config(child_pid, &config, "after failed initial cleanup").await
+                    write_runtime_record_for_config(&child_guard, &config, "after failed initial cleanup").await
                 {
                     warn!("Failed to record unconfirmed core cleanup: {record_error:#}");
                 }
@@ -421,7 +432,7 @@ impl CoreManager {
             return Err(error);
         }
 
-        if let Err(record_error) = write_runtime_record_for_config(child_pid, &config, "after start").await {
+        if let Err(record_error) = write_runtime_record_for_config(&child_guard, &config, "after start").await {
             if let Err(kill_error) = child_guard.terminate(Duration::ZERO).await {
                 let now_secs = unix_timestamp_secs();
                 self.running_pid.store(child_pid.unwrap_or_default(), Ordering::Release);
@@ -501,6 +512,7 @@ impl CoreManager {
         execution: Arc<crate::execution::CoreExecutionGuard>,
     ) {
         let running_pid_arc = Arc::clone(&self.running_pid);
+        let config_digests = Arc::clone(&self.config_digests);
         let start_time_arc = Arc::clone(&self.core_start_time);
         let started_at_arc = Arc::clone(&self.core_started_at);
         let last_exit_reason_arc = Arc::clone(&self.last_core_exit_reason);
@@ -528,7 +540,15 @@ impl CoreManager {
                         break;
                     };
 
+                    let child_id = child.id();
                     tokio::select! {
+                        () = super::launch::wait_for_refresh(child_id) => {
+                            info!("Reloading the approved core after installation");
+                            if let Err(error) = child.start_kill() {
+                                warn!("Could not restart the updated core: {error}");
+                            }
+                            child.wait().await
+                        }
                         kill_by = &mut shutdown_rx => {
                             info!("Core watchdog received shutdown signal");
                             let grace = term_grace(kill_by.unwrap_or(None));
@@ -607,8 +627,7 @@ impl CoreManager {
                         restart_timestamps.push(now);
                         continue;
                     }
-                    let args = core_args(&config);
-                    match run_with_logging(&config.core_config.core_path, &args, &config.log_config, &owner).await {
+                    match run_with_logging(&config, &owner, &config_digests).await {
                         Ok(mut new_guard) => {
                             let new_pid = new_guard.id();
                             if let Err(error) = new_guard
@@ -623,7 +642,7 @@ impl CoreManager {
                                     *start_time_arc.lock().await = Some(Instant::now());
                                     started_at_arc.store(now_secs, Ordering::Relaxed);
                                     if let Err(record_error) = write_runtime_record_for_config(
-                                        new_pid,
+                                        &new_guard,
                                         &config,
                                         "after failed restart cleanup",
                                     )
@@ -645,7 +664,7 @@ impl CoreManager {
                                 continue;
                             }
                             if let Err(record_error) =
-                                write_runtime_record_for_config(new_pid, &config, "after restart").await
+                                write_runtime_record_for_config(&new_guard, &config, "after restart").await
                             {
                                 error!("Failed to commit restarted core runtime: {record_error:#}");
                                 if let Err(kill_error) = new_guard.terminate(Duration::ZERO).await {
@@ -750,18 +769,32 @@ impl CoreManager {
     }
 }
 
-pub async fn run_with_logging(
-    bin_path: &str,
-    args: &[String],
-    writer_config: &WriterConfig,
+async fn run_with_logging(
+    config: &ClashConfig,
     owner: &OwnerIdentity,
+    config_digests: &Mutex<ConfigDigests>,
 ) -> Result<ChildGuard> {
     // Every spawn is checked here rather than at the IPC boundary alone: desired-state
     // restoration and watchdog restarts reach this point without passing through
     // `prepare_runtime`, and state written by an older build can name a path this build refuses.
-    let core = crate::core::runtime_generation::validate_core_path(bin_path)?;
+    let core = crate::core::runtime_generation::validate_core_path(&config.core_config.core_path)?;
     let bin_path = core.executable();
-    set_or_update_writer(writer_config)?;
+    // Bind the digest to this spawn, including watchdog restarts. A later install can replace the file.
+    let path = bin_path.to_owned();
+    let config_path = std::path::PathBuf::from(&config.core_config.config_path);
+    let mut digests = config_digests.lock().await;
+    let (core_sha256, applied) = tokio::task::spawn_blocking(move || {
+        (
+            crate::management::sha256_file(&path).ok(),
+            crate::management::sha256_file(&config_path).ok(),
+        )
+    })
+    .await
+    .unwrap_or_default();
+    *digests = ConfigDigests { applied, staged: None };
+    drop(digests);
+    let args = core_args(config);
+    set_or_update_writer(&config.log_config)?;
 
     #[cfg(windows)]
     let child = {
@@ -791,6 +824,7 @@ pub async fn run_with_logging(
     };
 
     let mut child_guard = ChildGuard {
+        core_sha256,
         child: Some(child),
         readers: Vec::new(),
     };
@@ -821,10 +855,8 @@ where
     })
 }
 
-/// MoonSage（92）：内核的 IPC 目录不在时建出来：上一级（users）照服务目录核、0755；这一级 root 所有、0700
-/// （同 prepare_owner_ipc_directory 建出来的样子）。在了什么都不做，下面照旧核属主、类型。
-/// 只建按这个 owner 算出来的那一条（mihomo_ipc_path 的上一级）；路径对不上什么都不做，下面照旧打不开、照旧报错。
-#[cfg(target_os = "linux")]
+/// Only recreate the owner's canonical directory, never an arbitrary path from persisted state.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn create_missing_core_ipc_directory(directory: &std::path::Path, owner: &OwnerIdentity) -> Result<()> {
     use std::os::unix::fs::DirBuilderExt as _;
     let expected = crate::core::paths::mihomo_ipc_path(owner);
@@ -851,10 +883,8 @@ fn prepare_core_ipc_socket(core_ipc_path: &str, owner: &OwnerIdentity) -> Result
         };
         let target = std::path::Path::new(core_ipc_path);
         let directory = target.parent().context("core IPC path has no parent directory")?;
-        // MoonSage（92，moonsage 仓库 linux-desktop-方案.md E8「开了以后的代价」）：开机照记下的状态恢复内核时界面还没连过来，
-        // /run 下这个目录重启后就没了（平常是界面连上来时 prepare_owner_ipc_directory 建的）：照那样建出来（root 所有、0700），
-        // 不然重启以后不登录就起不了内核（别的设备可能靠这台的内核上网）。只在 Linux 上做，macOS 照旧
-        #[cfg(target_os = "linux")]
+        // At boot the volatile runtime directory is empty and no GUI has staged a runtime yet.
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         create_missing_core_ipc_directory(directory, owner)?;
         let directory_c = std::ffi::CString::new(directory.as_os_str().as_bytes())
             .map_err(|_| anyhow::anyhow!("core IPC directory contains NUL"))?;
@@ -1161,11 +1191,30 @@ mod windows_pipe_tests {
     }
 }
 
-/// MoonSage（92）：开机恢复时只建按 owner 算出来的那条 IPC 目录；别的路径（状态文件里不该有的）一概不建。
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(all(test, any(target_os = "linux", target_os = "macos")))]
 mod moonsage_ipc_directory_tests {
     use super::create_missing_core_ipc_directory;
     use crate::OwnerIdentity;
+
+    #[cfg(feature = "test")]
+    #[test]
+    #[serial_test::serial]
+    fn restores_missing_owner_ipc_directory_before_login() -> anyhow::Result<()> {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let owner = OwnerIdentity::Unix {
+            uid: std::process::id(),
+            gid: 0,
+        };
+        let path = crate::mihomo_ipc_path(&owner);
+        let directory = std::path::Path::new(&path).parent().unwrap();
+        crate::core::unix_security::ensure_service_directory(crate::service_paths()?.runtime_dir(), 0o755)?;
+        assert!(!directory.exists());
+        super::prepare_core_ipc_socket(&path, &owner)?;
+        assert_eq!(std::fs::metadata(directory)?.permissions().mode() & 0o777, 0o700);
+        std::fs::remove_dir(directory)?;
+        Ok(())
+    }
 
     #[test]
     fn creates_nothing_for_a_path_that_is_not_the_owners() -> anyhow::Result<()> {

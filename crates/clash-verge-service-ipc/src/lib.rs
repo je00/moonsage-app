@@ -16,9 +16,10 @@ pub use core::{
     AuthenticatedRequest, AuthenticatedSessionRequest, ClashConfig, CoreAvailability, CoreConfig, CoreInspection,
     CoreRequirement, InstallationStatus, IpcCommand, MacosProxyConfig, OWNER_TOKEN_FILE_NAME, OwnerCredentials,
     OwnerIdentity, OwnerSessionHandle, OwnerSessionProof, ProtocolInfo, ProtocolVersion, ProxyApplyOutcome,
-    RemoteProvider, RuntimeAsset, RuntimeBundle, RuntimeFileOutcome, RuntimeFileRequest, SERVICE_PROTOCOL_HEADER,
-    SESSION_TOKEN_HEX_LEN, ServiceErrorCode, ServiceLifecycleState, ServiceStatusSnapshot, StageRejection,
-    StageRuntimeOutcome, StartClashRequest, StartClashResult, WriterConfig, mihomo_ipc_path, owner_key,
+    ReattachRequest, ReattachResult, RemoteProvider, RuntimeAsset, RuntimeBundle, RuntimeFileOutcome,
+    RuntimeFileRequest, SERVICE_PROTOCOL_HEADER, SESSION_TOKEN_HEX_LEN, ServiceErrorCode, ServiceLifecycleState,
+    ServiceStatusSnapshot, StageRejection, StageRuntimeOutcome, StartClashRequest, StartClashResult, WriterConfig,
+    mihomo_ipc_path, owner_key,
 };
 pub use core::{CORE_DISPLACED_EXTENSION, CORE_STAGING_EXTENSION, OwnerPaths, ServicePaths, service_paths};
 
@@ -85,7 +86,8 @@ pub const CORE_STEMS: [&str; 2] = ["moonsage-mihomo", "moonsage-mihomo-alpha"];
 #[cfg(not(target_os = "linux"))]
 pub const CORE_STEMS: [&str; 2] = ["verge-mihomo", "verge-mihomo-alpha"];
 pub const PROTOCOL_EPOCH: u16 = 2;
-pub const PROTOCOL_REVISION: u16 = 6;
+pub const PROTOCOL_REVISION: u16 = 7;
+pub const MIN_SERVICE_REVISION_FOR_REATTACH: u16 = 7;
 pub const MIN_SUPPORTED_CLIENT_REVISION: u16 = 5;
 pub const MIN_REQUIRED_SERVICE_REVISION: u16 = 5;
 /// Revision that introduced `/clash/stage-runtime`.

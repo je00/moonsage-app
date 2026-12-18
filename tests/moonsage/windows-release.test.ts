@@ -114,7 +114,26 @@ describe('安装包不碰 Clash Verge（W6、D8）', () => {
 })
 
 describe('安装包每一步看退出码（C4、WU2）', () => {
-  const lines = code(read(NSI)).split('\n')
+  // NSIS 把行尾反斜杠和下一行拼成一条指令，Pop 紧跟这条指令。
+  const nsi = code(read(NSI)).replace(/\\\r?\n\s*/g, '')
+  const lines = nsi.split('\n')
+  const install = String.raw`!insertmacro RunMoonSage "$INSTDIR\resources\moonsage" "install --pkg-dir $$env:MOONSAGE_NSIS_DIR"`
+  const uninstall = String.raw`!insertmacro RunMoonSage "$PROGRAMFILES64\MoonSage\service" "uninstall --yes"`
+
+  it('装卸详情按 UTF-8 读命令的正常和错误输出，给 nsExec 发 Unicode，保留退出码', () => {
+    expect(nsi).toContain(install)
+    expect(nsi).toContain(uninstall)
+    const macro = nsi.match(/!macro RunMoonSage\b[\s\S]*?!macroend/)?.[0] ?? ''
+    expect(macro).toContain('nsExec::ExecToLog')
+    expect(macro).toContain('[Console]::OutputEncoding = [Text.Encoding]::UTF8')
+    expect(macro).toContain(
+      '[Console]::OpenStandardOutput(), [Text.Encoding]::Unicode',
+    )
+    expect(macro).toContain('$$env:MOONSAGE_NSIS_DIR')
+    expect(macro).toContain('\\moonsage.exe')
+    expect(macro).toContain('2>&1')
+    expect(macro).toContain('exit $$LASTEXITCODE')
+  })
 
   it('ExecWait 都把退出码收进寄存器', () => {
     const bad = lines.filter(
@@ -135,7 +154,7 @@ describe('安装包每一步看退出码（C4、WU2）', () => {
   it('装 moonsaged 和特权服务那两步失败就停', () => {
     const nsiAll = read(NSI)
     for (const step of [
-      'moonsage.exe" install --pkg-dir',
+      install,
       'moonsage-service-install.exe" --install-service',
     ]) {
       const at = nsiAll.indexOf(step)
@@ -158,15 +177,13 @@ describe('安装包每一步看退出码（C4、WU2）', () => {
     const nsiAll = read(NSI)
     const writer = nsiAll.indexOf('WriteUninstaller')
     expect(writer).toBeGreaterThan(0)
-    expect(nsiAll.indexOf('moonsage.exe" install --pkg-dir')).toBeGreaterThan(
-      writer,
-    )
+    expect(nsiAll.indexOf(install)).toBeGreaterThan(writer)
     expect(nsiAll.indexOf('--install-service')).toBeGreaterThan(writer)
   })
 
   it('卸载先跑 moonsage.exe uninstall --yes，失败就停', () => {
     const nsiAll = read(NSI)
-    const at = nsiAll.indexOf('uninstall --yes')
+    const at = nsiAll.indexOf(uninstall)
     expect(at).toBeGreaterThan(0)
     expect(nsiAll.slice(at, at + 600)).toMatch(/Abort/)
   })
@@ -347,7 +364,7 @@ describe('Windows 的 mihomo、enableLoopback 钉版本（C10、D8）', () => {
     )
   })
 
-  it('Linux 的 externalBin 和 contract-parity 的占位文件、prerm 是同一组名字（审查低 5；92 起内核叫 moonsage-mihomo、只出 deb）', () => {
+  it('Linux 的 externalBin 和 Linux 检查的占位文件、prerm 是同一组名字（审查低 5；92 起内核叫 moonsage-mihomo、只出 deb）', () => {
     const bins = (
       json('src-tauri/tauri.linux.conf.json').bundle.externalBin as string[]
     ).map((b) => b.replace('./sidecar/', ''))
@@ -357,8 +374,9 @@ describe('Windows 的 mihomo、enableLoopback 钉版本（C10、D8）', () => {
       'moonsage-service-uninstall',
       'moonsage-mihomo',
     ])
-    const wf = read('.github/workflows/contract-parity.yml')
-    expect(wf).toContain(`for bin in ${bins.join(' ')}; do`)
+    expect(read('scripts/moonsage-check-linux.sh')).toContain(
+      `for b in ${bins.join(' ')}; do`,
+    )
     expect(read('src-tauri/packages/linux/moonsage-prerm.sh')).toContain(
       'SERVICE_UNINSTALL=/usr/bin/moonsage-service-uninstall',
     )

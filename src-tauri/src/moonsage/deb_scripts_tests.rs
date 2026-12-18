@@ -455,3 +455,21 @@ fn postrm_purge_keeps_state_while_service_runs() {
         r.out
     );
 }
+
+#[test]
+fn update_uses_one_fixed_authenticated_command() {
+    use super::linux_privileged_args::PKG_MOONSAGE;
+    let policy = include_str!("../../packages/linux/io.github.je00.moonsage.policy");
+    let action = policy
+        .split_once("<action id=\"io.github.je00.moonsage.update\">")
+        .unwrap()
+        .1
+        .split_once("</action>")
+        .unwrap()
+        .0;
+    assert!(action.contains(PKG_MOONSAGE));
+    assert!(action.contains("org.freedesktop.policykit.exec.argv1\">desktop-update<"));
+    assert_eq!(action.matches(">auth_admin<").count(), 3);
+    assert!(!action.contains("keep"));
+    assert_eq!(super::linux_update::COMMAND, [PKG_MOONSAGE, "desktop-update"]);
+}

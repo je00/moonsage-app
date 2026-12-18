@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "백그라운드 서비스를 업데이트해야 합니다"
+    available: "백그라운드 구성 요소를 업데이트할 수 있습니다. 연결이 약 1초 동안 끊깁니다."
   tray:
+    quitKeepAlive: "연결을 유지하고 종료"
     ks:
       noProxy: "킬 스위치를 사용하려면 프록시가 필요합니다"
       proxyRemoved: "킬 스위치가 켜져 있습니다. 직접 연결하려면 끄세요."

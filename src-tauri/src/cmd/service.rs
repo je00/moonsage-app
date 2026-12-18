@@ -179,6 +179,8 @@ mod tests {
             let error = match availability {
                 Some(availability) => anyhow::Error::new(InstallationVerificationError {
                     status: InstallationStatus {
+                        running_service_matches: true,
+                        running_core_matches: true,
                         service_sha256: String::new(),
                         protocol: ProtocolInfo::current(),
                         cores: vec![CoreInspection {

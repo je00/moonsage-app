@@ -340,7 +340,7 @@ type Workflow = {
 }
 
 describe('工作流的保护（第七节）', () => {
-  const files = ['release.yml', 'ci.yml'].map((f) => {
+  const files = ['release.yml', 'ci.yml', 'dependency-audit.yml'].map((f) => {
     const text = read(`.github/workflows/${f}`)
     return { f, text, wf: load(text) as Workflow }
   })
@@ -420,19 +420,20 @@ describe('Apple 证书和口令只给构建 .app 那一步', () => {
   function run(args: string[], env: Record<string, string>) {
     const d = tmpDir('moonsage-sign-')
     const bin = path.join(d, 'bin')
-    fakeBin(
-      bin,
-      'security',
-      `case "$1" in
-  list-keychains) [ "$3" = -s ] || echo '    "/tmp/login.keychain-db"' ;;
-  find-identity) echo '  1) ABCDEF "Developer ID Application: Test (TEAM123)"' ;;
-esac
-exit 0`,
-    )
-    fakeBin(
-      bin,
-      'pnpm',
-      'echo "args=$*"; echo "cert=${APPLE_CERTIFICATE-没设}"; echo "pw=${APPLE_CERTIFICATE_PASSWORD-没设}"; echo "in=${IN_APPLE_CERTIFICATE-没设}"',
+    // Newly written executables can take seconds to start on a busy Mac.
+    const withFakeSecurity = `security() {
+  case "$1" in
+    list-keychains) [ "$3" = -s ] || echo '    "/tmp/login.keychain-db"' ;;
+    find-identity) echo '  1) ABCDEF "Developer ID Application: Test (TEAM123)"' ;;
+  esac
+}
+source "$0"`
+    // Let Bash read "tauri" as its script and report the child environment.
+    fs.mkdirSync(bin)
+    fs.symlinkSync('/bin/bash', path.join(bin, 'pnpm'))
+    fs.writeFileSync(
+      path.join(d, 'tauri'),
+      'echo "args=$0 $*"; echo "cert=${APPLE_CERTIFICATE-没设}"; echo "pw=${APPLE_CERTIFICATE_PASSWORD-没设}"; echo "in=${IN_APPLE_CERTIFICATE-没设}"',
     )
     const files = {
       RUNNER_TEMP: d,
@@ -441,7 +442,8 @@ exit 0`,
     }
     fs.writeFileSync(files.GITHUB_ENV, '')
     fs.writeFileSync(files.GITHUB_OUTPUT, '')
-    const r = spawnSync('bash', [SIGN, ...args], {
+    const r = spawnSync('bash', ['-c', withFakeSecurity, SIGN, ...args], {
+      cwd: d,
       encoding: 'utf8',
       env: {
         PATH: `${bin}:${process.env.PATH}`,

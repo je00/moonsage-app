@@ -18,27 +18,27 @@ import {
 
 export const useSystemProxyState = () => {
   const { verge, mutateVerge } = useVerge()
-  const { sysproxy } = useSystemData()
+  const { sysproxy, runningMode } = useSystemData()
   const displayedMixedPort = useDisplayedMixedPort()
-  const { data: autoproxy } = useQuery({
+  const { data: pac } = useQuery({
     queryKey: ['getAutoProxy'],
-    queryFn: getAutoProxy,
+    queryFn: () => Promise.all([getAutoProxy(), getEmbeddedServerPort()]),
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   })
-  const { data: pacPort } = useQuery({
-    queryKey: ['getEmbeddedServerPort'],
-    queryFn: getEmbeddedServerPort,
-  })
+  const [autoproxy, pacPort] = pac ?? []
 
   const { proxy_auto_config, proxy_host } = verge ?? {}
+  const pacHost = runningMode === 'Service' ? '127.0.0.1' : proxy_host
+  const pacUrl = pacPort
+    ? `http://${pacHost || '127.0.0.1'}:${pacPort}/commands/pac`
+    : undefined
 
   const indicator = (() => {
     const host = proxy_host || '127.0.0.1'
     if (proxy_auto_config) {
       if (!autoproxy?.enable) return false
-      if (!pacPort) return false
-      return autoproxy.url === `http://${host}:${pacPort}/commands/pac`
+      return !!pacUrl && autoproxy.url === pacUrl
     } else {
       if (!sysproxy?.enable) return false
       return sysproxy.server === `${host}:${displayedMixedPort}`
@@ -120,6 +120,7 @@ export const useSystemProxyState = () => {
 
   return {
     indicator,
+    pacUrl,
     toggleSystemProxy,
     invalidateProxyState,
   }

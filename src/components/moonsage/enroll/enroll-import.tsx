@@ -12,10 +12,13 @@ import { IS_WINDOWS } from '@/components/moonsage/os'
 import { moonsageImport, moonsageProfileImport } from '@/services/cmds'
 import { showNotice } from '@/services/notice-service'
 
+import type { Starting } from './enroll-view'
+
 interface Props {
   open: boolean
   onClose: () => void
   onDone: () => unknown
+  onStarting: Starting
 }
 
 export const ProfileFileImportButton = ({
@@ -51,7 +54,12 @@ export const ProfileFileImportButton = ({
   )
 }
 
-export const EnrollImportDialog = ({ open: shown, onClose, onDone }: Props) => {
+export const EnrollImportDialog = ({
+  open: shown,
+  onClose,
+  onDone,
+  onStarting,
+}: Props) => {
   const { t } = useTranslation()
   const [file, setFile] = useState('')
   const [link, setLink] = useState('')
@@ -69,7 +77,7 @@ export const EnrollImportDialog = ({ open: shown, onClose, onDone }: Props) => {
   const go = useLockFn(async () => {
     setBusy(true)
     try {
-      const done = await moonsageImport(file, link.trim())
+      const done = await onStarting(() => moonsageImport(file, link.trim()))
       if (done) {
         setLink('')
         onClose()

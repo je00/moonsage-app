@@ -399,6 +399,27 @@ async fn clean_session_ending_best_effort() -> CleanupResult {
         "Starting bounded session-ending best-effort cleanup"
     );
 
+    // launchd stops the service and its child. StopClash would also forget the active owner.
+    #[cfg(target_os = "macos")]
+    if crate::macos_power::powering_off()
+        && matches!(
+            *CoreManager::global().get_running_mode(),
+            crate::core::manager::RunningMode::Service
+        )
+    {
+        let (proxy, dns) = restore_after_failed_stop_with(
+            clear_proxy_for_power_off,
+            restore_dns_on_session_ending,
+            service_ipc_gone,
+            admin_fallback_after_failed_cleanup,
+        )
+        .await;
+        return CleanupResult {
+            all_success: proxy == RestoreStep::Done && dns == RestoreStep::Done,
+            ..CleanupResult::default()
+        };
+    }
+
     let result = run_session_ending_cleanup_transition(
         || async {
                     let _ = handle::Handle::mihomo().clear_all_ws_connections();
@@ -441,6 +462,21 @@ async fn clean_session_ending_best_effort() -> CleanupResult {
     );
 
     result
+}
+
+#[cfg(target_os = "macos")]
+async fn clear_proxy_for_power_off() -> RestoreStep {
+    use crate::core::proxy_control;
+
+    let clear = async {
+        let _lifecycle = CoreManager::global().lifecycle_lock.lock().await;
+        proxy_control::stop_guard().await;
+        proxy_control::clear().await
+    };
+    match timeout(SESSION_ENDING_STOP_TIMEOUT, clear).await {
+        Ok(Ok(())) => RestoreStep::Done,
+        _ => clear_proxy_after_failed_stop().await,
+    }
 }
 
 #[cfg(target_os = "macos")]

@@ -2,6 +2,12 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceUpdate": {
+    "required": "バックグラウンドサービスの更新が必要です",
+    "available": "バックグラウンドコンポーネントを更新できます。接続が約1秒間切れます。",
+    "apply": "今すぐ更新",
+    "later": "後で"
+  },
   "time": {
     "secondsAgo": "{{n}}s ago",
     "minutesAgo": "{{n}} min ago",
@@ -42,7 +48,7 @@
       "inUse": "In use",
       "standby": "Standby",
       "standbyTcp": "Standby · no tunnel",
-      "unavailable": "wstunnel not installed",
+      "unavailable": "unavailable: not in profile, or wstunnel missing",
       "down": "Unreachable",
       "off": "Off"
     },
@@ -259,6 +265,7 @@
     },
     "stoppedWin": "This computer is set up (enrolled or imported) but moonsaged is not running: run Start-Service MoonSage in an administrator terminal, or restart the computer.",
     "stoppedLinux": "This computer is already set up (enrolled or imported), but moonsaged is not running: run sudo systemctl start moonsage in a terminal, or restart the computer.",
+    "starting": "Starting the MoonSage service (moonsaged). This page moves on by itself once it is up, usually within 20 seconds.",
     "codeOnly": "この QR コードには登録コードが含まれています。",
     "secretCode": "ペアリング後も登録コードと QR コードを秘密にしてください。対面で読み取るか、自分のパネルまたは SSH セッションへ直接貼り付けてください。スクリーンショットやチャットでの共有は避けてください。",
     "startOffline": "オフラインでペアリング",
@@ -674,6 +681,7 @@
     "gap": " "
   },
   "update": {
+    "handoff": "アプリのみの更新で、バックグラウンドサービスが対応している場合は、再起動中もプロキシ接続を維持します。手動でアプリを置き換える前に、トレイから「接続を維持して終了」を選択してください。",
     "mirror": "アップデートミラー",
     "mirrorTip": "任意。GitHub に接続できないネットワーク向け：GitHub のリリースと同じファイル（latest.json を含む）を置いた https のベース URL。最初にこれを試し、だめなら GitHub を試します。どちらでも更新の署名は検証されます。",
     "mirrorInvalid": "アップデートミラーは https:// で始まり、?・#・認証情報を含めないでください"

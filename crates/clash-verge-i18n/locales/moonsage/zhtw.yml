@@ -1,6 +1,10 @@
 # MoonSage 新加，2026-12.
 moonsage:
+  serviceUpdate:
+    required: "背景服務需要更新"
+    available: "背景元件有更新，網路將中斷約 1 秒"
   tray:
+    quitKeepAlive: "結束但保持連線"
     ks:
       noProxy: "斷網保護僅用於啟用代理時防止外洩"
       proxyRemoved: "斷網保護仍開啟，可關閉以恢復直連"

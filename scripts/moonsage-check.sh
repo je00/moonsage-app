@@ -3,7 +3,8 @@
 # MoonSage 新加（Z8i）：推 main 前的编译和 lint 检查，给 pg check 接（.governance.json 里 app 的 check）。
 #
 #   scripts/moonsage-check.sh          只跑改到的那一边：跟 origin/main 比，改了前端跑前端几项、改了 Rust 跑 Rust 几项，
-#                                      改了 crates/clash-verge-service-ipc 再跑特权服务那个 crate 自己的几项
+#                                      改了 crates/clash-verge-service-ipc 再跑特权服务那个 crate 自己的几项；
+#                                      改了什么都核 GPL 修改清单（MOONSAGE-CHANGES.md）
 #   scripts/moonsage-check.sh --all    全跑（整库）
 #
 # 查的是提交：有没提交的改动（含没 add 的新文件）就退 2（同 pg check）。每项都跑完再汇总，看退出码：有一项红就退 1；
@@ -13,7 +14,8 @@
 # 环境：
 #   PATH 里没有 cargo、pnpm、node 时自己找：cargo 试 ~/.cargo/bin；pnpm 试 PNPM_HOME、~/.local/share/pnpm-<版本>/bin
 #   里版本最新的；node 试 /opt/homebrew/bin、/usr/local/bin（接在 PATH 末尾）（Z8j，.governance.json 不用再写死 PATH）
-#   CARGO_TARGET_DIR     不设就用 ~/.cache/project-governance/MoonSage/app-check-target（各副本共用，第二次起是热的）
+#   CARGO_TARGET_DIR     Defaults to this worktree's target/. Keep overrides private to one worktree.
+#   git config --local moonsage.checkTargetRoot /absolute/path  Place new target/ directories on another volume.
 #   MOONSAGE_CHECK_BASE  比哪个提交，默认 origin/main
 #   MOONSAGE_LINUX_HOST  可选 WSL 检查机的 SSH 地址；未设则在 Linux 上单独调用 moonsage-check-linux.sh
 #   MOONSAGE_PREBUILT    预构建文件缓存的根，默认 ~/.cache/project-governance/MoonSage/app-prebuilt（按 prebuild 的输入分目录）
@@ -71,7 +73,6 @@ export PATH
 command -v pnpm >/dev/null || die "找不到 pnpm（PATH、PNPM_HOME、~/.local/share/pnpm-*/bin 里都没有）"
 command -v node >/dev/null || die "找不到 node（PATH、/opt/homebrew/bin、/usr/local/bin 里都没有）"
 command -v cargo >/dev/null || die "找不到 cargo（PATH、~/.cargo/bin 里都没有）"
-export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/.cache/project-governance/MoonSage/app-check-target}"
 
 front=0
 rust=0
@@ -95,15 +96,60 @@ else
     crate=1
   fi
 fi
-if [ "$front" = 0 ] && [ "$rust" = 0 ]; then
-  echo "没改前端也没改 Rust，不用编译和 lint"
-  exit 0
-fi
-
 if [ ! -d node_modules ]; then
   echo "== 装前端依赖（HUSKY=0 pnpm install --frozen-lockfile）"
   pnpm install --frozen-lockfile >/dev/null || die "装不上前端依赖"
 fi
+
+results=()
+failed=0
+t_all=$(date +%s)
+step() {
+  local name=$1
+  shift
+  local t0 rc log
+  t0=$(date +%s)
+  log=$(mktemp "${TMPDIR:-/tmp}/moonsage-check.XXXXXX")
+  echo "== $name"
+  (cd "$dir" && "$@") >"$log" 2>&1
+  rc=$?
+  local secs=$(($(date +%s) - t0))
+  if [ "$rc" = 0 ]; then
+    results+=("过 ${secs}s $name")
+  else
+    failed=1
+    results+=("红 ${secs}s ${name}（退出码 ${rc}）")
+    tail -n 40 "$log"
+  fi
+  rm -f "$log"
+}
+report() {
+  echo
+  echo "MoonSage 检查（前端 ${front}、Rust ${rust}、特权服务 ${crate}）共 $(($(date +%s) - t_all))s："
+  printf '  %s\n' "${results[@]}"
+  exit "$failed"
+}
+
+# MOONSAGE-CHANGES.md 按跟上游比改过的所有文件算，改了什么都要核；改了前端时整套 vitest 里已有这题
+if [ "$front" = 0 ]; then
+  dir=.
+  step "GPL 修改清单（vitest tests/moonsage/gpl.test.ts）" pnpm test tests/moonsage/gpl.test.ts
+fi
+if [ "$front" = 0 ] && [ "$rust" = 0 ]; then
+  report
+fi
+
+# prebuild passes --target-dir target/bundled-service, bypassing CARGO_TARGET_DIR.
+if [ -z "${CARGO_TARGET_DIR:-}" ] && [ ! -e target ]; then
+  root=$(git config --local --path --default '' --get moonsage.checkTargetRoot) || die "Cannot read moonsage.checkTargetRoot"
+  if [ -n "$root" ]; then
+    [[ "$root" = /* ]] || die "moonsage.checkTargetRoot must be an absolute path"
+    [ ! -L target ] || die "Cannot access $top/target. Check the build volume."
+    build=$(mktemp -d "$root/${top##*/}.XXXXXXXX") || die "Cannot create a build directory in $root"
+    ln -s "$build" target || die "Cannot link $top/target to $build"
+  fi
+fi
+export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$top/target}"
 
 # 把 $1 拷成 $2：先拷到临时目录 $3（不给就是 $2 旁边）再 mv，几个副本同时跑也不会留下拷到一半的。
 # 拷进仓库里的，临时目录放 node_modules 下（已经忽略）：中途被杀也不会留下让工作区变脏的目录（复审低 8c）
@@ -188,29 +234,6 @@ if [ ! -e dist/index.html ]; then
   mkdir -p dist && echo '<!doctype html>' >dist/index.html
 fi
 
-results=()
-failed=0
-t_all=$(date +%s)
-step() {
-  local name=$1
-  shift
-  local t0 rc log
-  t0=$(date +%s)
-  log=$(mktemp "${TMPDIR:-/tmp}/moonsage-check.XXXXXX")
-  echo "== $name"
-  (cd "$dir" && "$@") >"$log" 2>&1
-  rc=$?
-  local secs=$(($(date +%s) - t0))
-  if [ "$rc" = 0 ]; then
-    results+=("过 ${secs}s $name")
-  else
-    failed=1
-    results+=("红 ${secs}s ${name}（退出码 ${rc}）")
-    tail -n 40 "$log"
-  fi
-  rm -f "$log"
-}
-
 if [ "$front" = 1 ]; then
   dir=.
   step "eslint（pnpm lint）" pnpm lint
@@ -260,7 +283,8 @@ if [ "$rust" = 1 ]; then
     t0=$(date +%s)
     rdir="/root/moonsage-check/$(git rev-parse --short=12 HEAD)-$$"
     log=$(mktemp "${TMPDIR:-/tmp}/moonsage-check-linux.XXXXXX")
-    { lx mkdir -p "$rdir" </dev/null && git archive HEAD | lx tar -x -C "$rdir" &&
+    # Commit timestamps can predate a cached build when MOONSAGE_LINUX_TARGET is reused.
+    { lx mkdir -p "$rdir" </dev/null && git archive HEAD | lx tar -xm -C "$rdir" &&
       lx bash "$rdir/scripts/moonsage-check-linux.sh" "$rdir" "$crate" </dev/null; } >"$log" 2>&1
     rc=$?
     got=$(sed -n 's/^RESULT //p' "$log")
@@ -280,8 +304,4 @@ fi
 # 前端绑定要跟 Rust 命令对得上，哪边改了都核
 dir=.
 step "前端绑定（pnpm gen:contract --check）" pnpm gen:contract --check
-
-echo
-echo "MoonSage 检查（前端 ${front}、Rust ${rust}、特权服务 ${crate}）共 $(($(date +%s) - t_all))s："
-printf '  %s\n' "${results[@]}"
-exit "$failed"
+report
