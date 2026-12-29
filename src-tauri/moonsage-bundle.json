@@ -1,34 +1,34 @@
 {
   "说明": "App 随包带的 moonsaged：钉 moonsage 仓库的一个客户端发布（client_tag），五个平台各一个包。sha256 是包的，sums_sha256 是包内 SHA256SUMS 的。换版本跑 scripts/moonsage-bump-client.mjs <标签>，单独一个提交。client_tag 为空表示还没有公开发布：发布流水线会停，本地构建照 sums_sha256 用自己打的包。",
-  "client_tag": "v0.8.0-rc.3",
+  "client_tag": "v0.8.0",
   "darwin-arm64": {
-    "version": "0.8.0-rc.3",
-    "file_name": "moonsage-macos-arm64-0.8.0-rc.3.tar.gz",
-    "sha256": "104e73ab38bd783a1dd8da95a3617fb571c0bc5434ebf9cf55bd2fc7eb2fbaed",
-    "sums_sha256": "69f10f1f16cbbbfcb2cada120c25efee3c7638c275a71436f4776ad1f15cc03b"
+    "version": "0.8.0",
+    "file_name": "moonsage-macos-arm64-0.8.0.tar.gz",
+    "sha256": "23b99ed1eba55096f37a2ca83a366cbff8f2a79571f48a95cb2e046d9d236360",
+    "sums_sha256": "10abf478dc963394b2830398a60f145c5bc4cc572d359c80b9cded472d5d3879"
   },
   "darwin-amd64": {
-    "version": "0.8.0-rc.3",
-    "file_name": "moonsage-macos-amd64-0.8.0-rc.3.tar.gz",
-    "sha256": "90fbb32794be7e4602ca6f6fe683146afe51abab345e05777931561a3e3dab30",
-    "sums_sha256": "661c6ca05c3d33adbc6acf585d70fe9e6b4508e202c9019ff873051f1054d1b4"
+    "version": "0.8.0",
+    "file_name": "moonsage-macos-amd64-0.8.0.tar.gz",
+    "sha256": "c47f3f9b2af2d44717efe3b14a6f5c71854a04ee21c47808dcbd01efa0dd1b31",
+    "sums_sha256": "7d4bcdec5f006281304336a7ffbdec5ef6e355866b6553a1d9cdd652e6fedbe2"
   },
   "linux-amd64": {
-    "version": "0.8.0-rc.3",
-    "file_name": "moonsage-linux-amd64-0.8.0-rc.3.tar.gz",
-    "sha256": "db1e0e03b8c3ff4b080bd0c6736bc32979bdb62253d9b1a7795be7f049d8987f",
-    "sums_sha256": "ed5803b699cf83c12ff9c2c81f1581d8454313e40eafe1f32cab227f28c5a1d0"
+    "version": "0.8.0",
+    "file_name": "moonsage-linux-amd64-0.8.0.tar.gz",
+    "sha256": "db00f5adfefff0e75fce33898e4ad4c994cf07fd6cf9c62ea3eefb327c7a26d0",
+    "sums_sha256": "304d34d6d952bc8efe706f0ddc43512611eece584b28bbdabc4b3d9b9a21a516"
   },
   "linux-arm64": {
-    "version": "0.8.0-rc.3",
-    "file_name": "moonsage-linux-arm64-0.8.0-rc.3.tar.gz",
-    "sha256": "e374c3adb0bbceae721db98c8ceafa23ff440c312eeeb1d63fc3589dcc47a671",
-    "sums_sha256": "425730ed77cd800fe87fedbbd89825ac5e301eb279a4105b05c99f45c35b14de"
+    "version": "0.8.0",
+    "file_name": "moonsage-linux-arm64-0.8.0.tar.gz",
+    "sha256": "594d001ac1869064176cc0a7298a9eae64ca00fd7ee1dc0e8ebba418f9871355",
+    "sums_sha256": "e06ded86e6e6d0730e8d2f346f2283c1aafa78ca1b69393611f7c58990358e48"
   },
   "windows-amd64": {
-    "version": "0.8.0-rc.3",
-    "file_name": "moonsage-windows-amd64-0.8.0-rc.3.zip",
-    "sha256": "bd65bb6212efa90f0e10472af89e3b037483021a1e382bb1c5753b3f7ab2c07e",
-    "sums_sha256": "d7720630aa8a30302b1fd054f497414d14a269ce8aca457cb4db1b79de26a62c"
+    "version": "0.8.0",
+    "file_name": "moonsage-windows-amd64-0.8.0.zip",
+    "sha256": "c9a5aadf1936ef4ace996654cfcebdcff1c5e3ed3e091932f9d0dc53a12bb864",
+    "sums_sha256": "73b3c2b543f6df32f025d81ac80307caae3f5e3185c991812531d6f893caca40"
   }
 }
