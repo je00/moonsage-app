@@ -31,7 +31,7 @@ export const useUpdate = (enabled: boolean = true) => {
     return result
   }
 
-  const { data: updateInfo, isFetching: isValidating } = useQuery({
+  const { isFetching: isValidating } = useQuery({
     queryKey: ['checkUpdate'],
     queryFn: fetchUpdate,
     enabled: shouldCheck,
@@ -40,6 +40,16 @@ export const useUpdate = (enabled: boolean = true) => {
     refetchInterval: 24 * 60 * 60 * 1000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
+  })
+
+  // MoonSage: a disabled query does not read the cache, so what a manual check found
+  // is read here. This one never fetches on its own.
+  const { data: updateInfo } = useQuery({
+    queryKey: ['checkUpdate'],
+    queryFn: fetchUpdate,
+    revalidateOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   })
 
   const checkUpdate = async () => {

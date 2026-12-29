@@ -188,6 +188,7 @@ Linux 桌面更新只验证一次管理员密码，验签装包和后台设置�
 - src/components/shared/proxy-control-switches.tsx
 - src/hooks/use-system-proxy-state.ts
 - src/hooks/use-system-state.ts
+- src/hooks/use-update.ts
 - src/index.html
 - src/locales/en/layout.json
 - src/locales/en/settings.json

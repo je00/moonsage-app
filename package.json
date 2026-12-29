@@ -1,6 +1,6 @@
 {
   "name": "moonsage-app",
-  "version": "0.8.0-rc.2",
+  "version": "0.8.0-rc.3",
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "node scripts/dev.mjs dev",
