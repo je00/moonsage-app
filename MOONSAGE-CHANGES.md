@@ -115,11 +115,13 @@ Linux 桌面更新只验证一次管理员密码，验签装包和后台设置�
 - src-tauri/src/config/verge.rs
 - src-tauri/src/constants.rs
 - src-tauri/src/core/autostart.rs
+- src-tauri/src/core/lightweight.rs
 - src-tauri/src/core/manager/config.rs
 - src-tauri/src/core/manager/lifecycle.rs
 - src-tauri/src/core/manager/mod.rs
 - src-tauri/src/core/manager/state.rs
 - src-tauri/src/core/proxy_control.rs
+- src-tauri/src/core/runstate/mod.rs
 - src-tauri/src/core/runstate/probe.rs
 - src-tauri/src/core/service.rs
 - src-tauri/src/core/sysopt.rs
@@ -185,6 +187,7 @@ Linux 桌面更新只验证一次管理员密码，验签装包和后台设置�
 - src/components/setting/setting-verge-advanced.tsx
 - src/components/shared/proxy-control-switches.tsx
 - src/hooks/use-system-proxy-state.ts
+- src/hooks/use-system-state.ts
 - src/index.html
 - src/locales/en/layout.json
 - src/locales/en/settings.json
@@ -203,10 +206,13 @@ Linux 桌面更新只验证一次管理员密码，验签装包和后台设置�
 - src/pages/profiles.tsx
 - src/pages/settings.tsx
 - src/pages/unlock.tsx
+- src/providers/app-data-provider.tsx
 - src/services/api.ts
 - src/services/bindings.ts
+- src/services/bus/create-bus-handlers.test.ts
 - src/services/cmds.ts
 - src/services/i18n.ts
+- src/services/notice-handlers.ts
 - src/services/states.ts
 - src/services/update.ts
 - src/types/generated/i18n-keys.ts

@@ -188,6 +188,9 @@ impl CoreManager {
             logging!(info, Type::Core, "Core running mode changed: {previous} -> {mode}");
         }
         let mut startup_error = self.startup_error.lock();
+        if mode == RunningMode::Sidecar {
+            crate::moonsage::core_heal::cancel();
+        }
         self.run_state.core_started(mode);
         *startup_error = None;
     }

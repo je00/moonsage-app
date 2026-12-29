@@ -385,7 +385,11 @@ pub fn retry_delay(fails: u32) -> Duration {
     Duration::from_secs(secs.min(60))
 }
 
-/// 事实变了：几秒内重载一次内核，清 mihomo 的 DNS、fake-ip 缓存，系统代理开着就重设绕过列表。
+/// 事实变了：几秒内重载一次内核，清 mihomo 的 DNS 缓存，系统代理开着就重设绕过列表。
+pub(super) fn reload_queued() -> bool {
+    RELOAD_QUEUED.load(Ordering::SeqCst)
+}
+
 fn reload_soon() {
     if RELOAD_QUEUED.swap(true, Ordering::SeqCst) {
         return;
@@ -396,6 +400,9 @@ fn reload_soon() {
             .map_or(Duration::ZERO, |t| RELOAD_GAP.saturating_sub(t.elapsed()));
         let wait = gap.max(retry_delay(RELOAD_FAILS.load(Ordering::Relaxed)));
         tokio::time::sleep(wait).await;
+        while super::core_liveness::waiting() && !handle::Handle::global().is_exiting() {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
         RELOAD_QUEUED.store(false, Ordering::SeqCst);
         *LAST_RELOAD.write() = Some(Instant::now());
         reload_now().await;
@@ -450,6 +457,7 @@ async fn reload_now() {
                 }
             }
         }
+        Err(e) if super::core_liveness::exhausted(&e) => return,
         Err(e) => {
             let n = RELOAD_FAILS.fetch_add(1, Ordering::Relaxed) + 1;
             logging!(
@@ -463,13 +471,7 @@ async fn reload_now() {
             return;
         }
     }
-    let mihomo = handle::Handle::mihomo();
-    if let Err(e) = mihomo.flush_dns().await {
-        logging!(info, Type::Config, "Flushing the mihomo DNS cache failed: {e}");
-    }
-    if let Err(e) = mihomo.flush_fakeip().await {
-        logging!(info, Type::Config, "Flushing the mihomo fake-ip cache failed: {e}");
-    }
+    drop_cached_answers(handle::Handle::mihomo()).await;
     let sysproxy_on = Config::verge().await.latest_arc().enable_system_proxy.unwrap_or(false);
     if sysproxy_on && let Err(e) = crate::core::proxy_control::apply().await {
         logging!(
@@ -477,6 +479,13 @@ async fn reload_now() {
             Type::Config,
             "Resetting the system proxy bypass list failed: {e:#}"
         );
+    }
+}
+
+/// 不清 fake-ip 池：清了内核从头再分，别的程序手里的旧虚拟 IP 会连到别的网站。
+async fn drop_cached_answers(mihomo: &tauri_plugin_mihomo::Mihomo) {
+    if let Err(e) = mihomo.flush_dns().await {
+        logging!(info, Type::Config, "Flushing the mihomo DNS cache failed: {e}");
     }
 }
 
@@ -507,12 +516,16 @@ static LAST_FAIL: RwLock<Option<Instant>> = RwLock::new(None);
 
 async fn retry_if_due() {
     let due = LAST_FAIL.read().is_some_and(|t| t.elapsed() >= RETRY_GAP);
-    if due {
+    if due && !super::core_liveness::waiting() {
         reconcile_logged().await;
     }
 }
 
 async fn reconcile_logged() {
+    if super::core_liveness::waiting() {
+        *LAST_FAIL.write() = Some(Instant::now());
+        return;
+    }
     match reconcile().await {
         Ok(()) => *LAST_FAIL.write() = None,
         Err(e) => {
@@ -907,6 +920,46 @@ mod tests {
         );
         let long = now.checked_sub(Duration::from_secs(61)).unwrap();
         assert!(tun_comeback_due(true, true, false, true, Some(long), now));
+    }
+
+    // 清了虚拟 IP 池，内核从头再分：别的程序手里的旧虚拟 IP 会连到别的网站（证书主机名不匹配）
+    #[tokio::test]
+    async fn a_reload_keeps_the_fake_ips_programs_already_hold() {
+        use std::io::{Read as _, Write as _};
+        use tauri_plugin_mihomo::{Mihomo, MihomoContext, models::Protocol};
+
+        let core = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = core.local_addr().unwrap().port();
+        let (asked, requests) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            for mut conn in core.incoming().flatten() {
+                let mut buf = [0; 1024];
+                let n = conn.read(&mut buf).unwrap_or(0);
+                let line = String::from_utf8_lossy(&buf[..n])
+                    .lines()
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned();
+                let _ = asked.send(line);
+                let _ = conn.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n");
+            }
+        });
+        let client = MihomoContext::build_client(&Protocol::Http, None).unwrap();
+        let host = Some("127.0.0.1".into());
+        let mihomo = Mihomo::new(MihomoContext::new(
+            Protocol::Http,
+            host,
+            Some(port),
+            None,
+            None,
+            Duration::from_secs(5),
+            client,
+        ));
+
+        drop_cached_answers(&mihomo).await;
+
+        let requests: Vec<_> = requests.try_iter().collect();
+        assert_eq!(requests, ["POST /cache/dns/flush HTTP/1.1"]);
     }
 
     // 第一节 7 那张表，验收题 A3：自动配置下每个拦的入口回「锁住」，手动配置下放行

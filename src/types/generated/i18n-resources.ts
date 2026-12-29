@@ -933,6 +933,9 @@ export interface TranslationResources {
         label: string
         list: string
       }
+      serviceRestore: {
+        restoring: string
+      }
       serviceUpdate: {
         apply: string
         available: string

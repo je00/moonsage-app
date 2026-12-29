@@ -109,7 +109,7 @@ fn acquire_stopped_service_guard() -> Result<StoppedServiceGuard> {
             .truncate(false)
             .open(paths.owner_lock_path())?;
         #[cfg(target_os = "macos")]
-        // Core startup may hold the manager lock for 15s before shutdown grace and output draining.
+        // Shutdown interrupts core startup before waiting for the manager lock and output draining.
         lock_stopped_service(&file, std::time::Duration::from_secs(25))?;
         #[cfg(not(target_os = "macos"))]
         if unsafe { platform_lib::flock(file.as_raw_fd(), platform_lib::LOCK_EX | platform_lib::LOCK_NB) } != 0 {

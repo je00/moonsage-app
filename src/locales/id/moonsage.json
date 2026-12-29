@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "Memulihkan koneksi…"
+  },
   "serviceUpdate": {
     "required": "Layanan latar belakang perlu diperbarui",
     "available": "Pembaruan komponen latar belakang tersedia. Koneksi akan terputus sekitar 1 detik.",

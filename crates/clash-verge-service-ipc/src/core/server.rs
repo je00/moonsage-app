@@ -38,7 +38,9 @@ use tracing::{info, trace, warn};
 const IPC_MAX_RESTARTS: u32 = 10;
 const IPC_RESTART_WINDOW: Duration = Duration::from_secs(10);
 const IPC_MAX_BACKOFF: Duration = Duration::from_millis(500);
-const IPC_HANDLER_TIMEOUT: Duration = Duration::from_secs(25);
+const IPC_HANDLER_TIMEOUT: Duration = Duration::from_secs(45);
+#[cfg(feature = "client")]
+const _: () = assert!(crate::client::LIFECYCLE_TIMEOUT.as_secs() > IPC_HANDLER_TIMEOUT.as_secs());
 /// Handler time a takeover needs after stopping the previous core.
 const TAKEOVER_RESERVE: Duration = CORE_IPC_READY_TIMEOUT.saturating_add(Duration::from_secs(4));
 /// Handler time a stop needs after the core has exited.
@@ -79,7 +81,7 @@ async fn owner_proxy_transition(
     transition
         .start_new_core()
         .await
-        .map_err(|error| ServiceError::owner_switch_failed(format!("Failed to start owner core: {error:#}")))?;
+        .map_err(ServiceError::core_start_failed)?;
     let active = transition
         .commit_new_owner()
         .await
@@ -300,6 +302,13 @@ async fn shutdown_ipc_server() {
 }
 
 pub async fn run_ipc_server() -> Result<JoinHandle<Result<()>>> {
+    super::manager::reset_shutdown();
+    start_listener().await
+}
+
+// A Windows stop may already have arrived during desired-state restoration.
+// The supervisor must not clear it when bringing up or rebuilding its listener.
+async fn start_listener() -> Result<JoinHandle<Result<()>>> {
     let _lifecycle_guard = IPC_LIFECYCLE_LOCK.lock().await;
 
     make_ipc_dir().await?;
@@ -331,6 +340,7 @@ pub async fn run_ipc_server() -> Result<JoinHandle<Result<()>>> {
 }
 
 pub async fn stop_ipc_server() -> Result<()> {
+    super::manager::request_shutdown();
     let _lifecycle_guard = IPC_LIFECYCLE_LOCK.lock().await;
 
     CORE_MANAGER
@@ -368,7 +378,7 @@ async fn run_supervisor(shutdown: impl Future<Output = ()>) -> AnyResult<()> {
     set_service_lifecycle_state(ServiceLifecycleState::Starting);
     info!("Starting IPC server...");
 
-    let mut server_handle = match run_ipc_server().await {
+    let mut server_handle = match start_listener().await {
         Ok(handle) => handle,
         Err(error) => {
             set_service_lifecycle_state(ServiceLifecycleState::Fatal);
@@ -419,7 +429,7 @@ async fn run_supervisor(shutdown: impl Future<Output = ()>) -> AnyResult<()> {
                     tokio::time::sleep(delay).await;
                 }
 
-                server_handle = match run_ipc_server().await {
+                server_handle = match start_listener().await {
                     Ok(handle) => handle,
                     Err(error) => {
                         set_service_lifecycle_state(ServiceLifecycleState::Fatal);
@@ -662,13 +672,13 @@ fn create_ipc_router() -> Result<Router> {
             // StartClash、StageRuntime；摘要按文件缓存（installation.rs 的 digest）。别的平台照上游整段拿着锁
             #[cfg(target_os = "linux")]
             let inspected = {
-                let busy = {
+                let occupancy = {
                     let _guard = OWNER_LIFECYCLE_LOCK.lock().await;
-                    crate::core::installation::busy().await
+                    crate::core::installation::occupancy().await
                 };
-                match busy {
-                    Ok(core_busy) => {
-                        crate::core::installation::report(&requirements, include_service_digest, core_busy).await
+                match occupancy {
+                    Ok(occupancy) => {
+                        crate::core::installation::report(&requirements, include_service_digest, occupancy).await
                     }
                     Err(error) => Err(error),
                 }
@@ -1044,6 +1054,8 @@ mod owner_lifecycle_tests {
         running_pid: u32,
         next_owner: ActiveOwnerState,
         clear_fails: bool,
+        start_error: Option<anyhow::Error>,
+        commit_fails: bool,
         stop_fails: bool,
         apply_falls_back: bool,
     }
@@ -1073,12 +1085,16 @@ mod owner_lifecycle_tests {
 
         async fn start_new_core(&mut self) -> anyhow::Result<()> {
             self.events.push("start_b");
+            if let Some(error) = self.start_error.take() {
+                return Err(error);
+            }
             self.running_pid = 202;
             Ok(())
         }
 
         async fn commit_new_owner(&mut self) -> anyhow::Result<ActiveOwnerState> {
             self.events.push("commit_b");
+            anyhow::ensure!(!self.commit_fails, "commit failed");
             self.active_owner = self.next_owner.clone();
             Ok(self.active_owner.clone())
         }
@@ -1102,9 +1118,62 @@ mod owner_lifecycle_tests {
             running_pid: 101,
             next_owner: ActiveOwnerState::from(&owner(96_002)),
             clear_fails: false,
+            start_error: None,
+            commit_fails: false,
             stop_fails: false,
             apply_falls_back: false,
         }
+    }
+
+    #[tokio::test]
+    async fn only_a_clean_start_failure_gets_the_retryable_code() {
+        use crate::core::auth::ServiceError;
+        use ServiceErrorCode::{CoreStartFailed, InvalidInstallLocation, InvalidRuntimeAsset, OwnerSwitchFailed};
+        assert_eq!(CoreStartFailed as u16, 1013);
+        for (error, expected) in [
+            (anyhow::anyhow!("no socket"), CoreStartFailed),
+            (anyhow::anyhow!("failed to terminate spawned core"), CoreStartFailed),
+            (
+                anyhow::anyhow!("failed to confirm termination of the rejected core"),
+                OwnerSwitchFailed,
+            ),
+            (
+                anyhow::Error::new(ServiceError::new(InvalidInstallLocation, "location")).context("spawn"),
+                InvalidInstallLocation,
+            ),
+            (
+                anyhow::Error::new(ServiceError::new(InvalidRuntimeAsset, "runtime")).context("spawn"),
+                InvalidRuntimeAsset,
+            ),
+        ] {
+            let mut transition = recording_transition();
+            transition.start_error = Some(error);
+            assert_eq!(
+                owner_proxy_transition(&mut transition).await.unwrap_err().code,
+                expected
+            );
+        }
+        let mut transition = recording_transition();
+        transition.commit_fails = true;
+        assert_eq!(
+            owner_proxy_transition(&mut transition).await.unwrap_err().code,
+            OwnerSwitchFailed
+        );
+    }
+
+    #[test]
+    fn takeover_fits_inside_both_deadlines() {
+        use super::{CORE_IPC_READY_TIMEOUT, IPC_HANDLER_TIMEOUT, TAKEOVER_RESERVE};
+        use std::time::Duration;
+        assert_eq!(CORE_IPC_READY_TIMEOUT, Duration::from_secs(30));
+        assert_eq!(TAKEOVER_RESERVE, Duration::from_secs(34));
+        assert_eq!(IPC_HANDLER_TIMEOUT, Duration::from_secs(45));
+        assert!(
+            IPC_HANDLER_TIMEOUT - TAKEOVER_RESERVE
+                >= Duration::from_millis(7750) + crate::core::manager::CORE_TERM_GRACE
+        );
+        #[cfg(feature = "client")]
+        assert_eq!(crate::client::LIFECYCLE_TIMEOUT, Duration::from_secs(50));
     }
 
     #[tokio::test]

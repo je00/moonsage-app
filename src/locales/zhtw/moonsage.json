@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "內 網"
   },
+  "serviceRestore": {
+    "restoring": "正在恢復連線…"
+  },
   "serviceUpdate": {
     "required": "背景服務需要更新",
     "available": "背景元件有更新，網路將中斷約 1 秒",

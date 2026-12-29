@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "Verbindung wird wiederhergestellt…"
+  },
   "serviceUpdate": {
     "required": "Hintergrunddienst muss aktualisiert werden",
     "available": "Update für Hintergrundkomponenten verfügbar. Die Verbindung wird etwa 1 Sekunde unterbrochen.",

@@ -31,27 +31,41 @@ struct Layout {
     cores: PathBuf,
 }
 
+#[cfg(target_os = "macos")]
+fn prepare_bundle(helpers: &Path, uid: u32, gid: u32) -> Result<PathBuf> {
+    let bundle = helpers.join(format!("{}.bundle", ipc::MACOS_SERVICE_ID));
+    let contents = bundle.join("Contents");
+    // A Mac that never had a privileged helper lacks the helpers directory itself.
+    for path in [helpers, &bundle, &contents, &contents.join("MacOS")] {
+        prepare_directory(path, 0o755, uid, gid)?;
+    }
+    Ok(contents)
+}
+
+#[cfg(target_os = "macos")]
+fn prepare_directory(path: &Path, mode: u32, uid: u32, gid: u32) -> Result<()> {
+    if !path.try_exists()? {
+        fs::create_dir(path)?;
+        std::os::unix::fs::chown(path, Some(uid), Some(gid))?;
+        set_macos_permissions(path, mode)?;
+    }
+    let meta = path.symlink_metadata()?;
+    ensure!(
+        meta.is_dir() && meta.uid() == uid && meta.mode() & 0o022 == 0,
+        "unprotected directory {path:?}"
+    );
+    Ok(())
+}
+
 impl Layout {
     #[cfg(target_os = "macos")]
     fn new() -> Result<Self> {
         let dir = ipc::prepare_service_install_directory()?.join("update");
-        let bundle = Path::new("/Library/PrivilegedHelperTools").join(format!("{}.bundle", ipc::MACOS_SERVICE_ID));
-        let contents = bundle.join("Contents");
-        let macos = contents.join("MacOS");
-        for path in [&bundle, &contents, &macos, &dir] {
-            if !path.try_exists()? {
-                fs::create_dir(path)?;
-                set_macos_permissions(path, if path == &dir { 0o700 } else { 0o755 })?;
-            }
-            let meta = path.symlink_metadata()?;
-            ensure!(
-                meta.is_dir() && meta.uid() == 0 && meta.mode() & 0o022 == 0,
-                "unprotected directory {path:?}"
-            );
-        }
+        let contents = prepare_bundle(Path::new("/Library/PrivilegedHelperTools"), 0, 0)?;
+        prepare_directory(&dir, 0o700, 0, 0)?;
         Ok(Self {
             dir,
-            target: macos.join(ipc::SERVICE_BINARY),
+            target: contents.join("MacOS").join(ipc::SERVICE_BINARY),
             unit: Path::new("/Library/LaunchDaemons").join(format!("{}.plist", ipc::MACOS_SERVICE_ID)),
             info: contents.join("Info.plist"),
             cores: ipc::prepare_core_install_directory()?,
@@ -404,4 +418,44 @@ fn available_space(dir: &Path) -> Result<u64> {
     #[cfg(target_os = "linux")]
     let blocks = stats.f_bavail;
     Ok(blocks.saturating_mul(stats.f_frsize))
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::symlink;
+
+    #[test]
+    fn helper_directory_is_created_or_verified() -> Result<()> {
+        let root = std::env::temp_dir().join(format!("installer-helper-tools-{}", std::process::id()));
+        fs::create_dir(&root)?;
+        let owner = root.metadata()?;
+        let (uid, gid) = (owner.uid(), owner.gid());
+
+        let missing = root.join("missing");
+        let contents = prepare_bundle(&missing, uid, gid)?;
+        assert!(contents.join("MacOS").is_dir());
+        let meta = missing.symlink_metadata()?;
+        assert_eq!((meta.uid(), meta.gid(), meta.mode() & 0o7777), (uid, gid, 0o755));
+
+        // An existing mode, sticky bit included, must stay untouched.
+        set_macos_permissions(&missing, 0o1755)?;
+        prepare_bundle(&missing, uid, gid)?;
+        assert_eq!(missing.symlink_metadata()?.mode() & 0o7777, 0o1755);
+        assert!(prepare_bundle(&missing, uid + 1, gid).is_err());
+
+        let writable = root.join("writable");
+        fs::create_dir(&writable)?;
+        set_macos_permissions(&writable, 0o775)?;
+        assert!(prepare_bundle(&writable, uid, gid).is_err());
+        assert_eq!(writable.symlink_metadata()?.mode() & 0o7777, 0o775);
+        assert_eq!(fs::read_dir(&writable)?.count(), 0);
+
+        let link = root.join("link");
+        symlink(&missing, &link)?;
+        assert!(prepare_bundle(&link, uid, gid).is_err());
+
+        fs::remove_dir_all(root)?;
+        Ok(())
+    }
 }

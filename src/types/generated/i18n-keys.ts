@@ -157,6 +157,7 @@ export const translationKeys = [
   'logs.actions.showDescending',
   'logs.actions.showAscending',
   'moonsage.nav.intranet',
+  'moonsage.serviceRestore.restoring',
   'moonsage.serviceUpdate.required',
   'moonsage.serviceUpdate.available',
   'moonsage.serviceUpdate.apply',

@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "内 网"
   },
+  "serviceRestore": {
+    "restoring": "正在恢复连接…"
+  },
   "serviceUpdate": {
     "required": "后台服务需要更新",
     "available": "后台组件有更新，约断 1 秒",

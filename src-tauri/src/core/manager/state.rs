@@ -49,7 +49,7 @@ fn sidecar_config_without_tun(yaml: &str) -> Result<std::string::String> {
 
 const SIDECAR_READINESS_ATTEMPTS: usize = 30;
 
-#[cfg(target_os = "windows")]
+#[cfg(any(windows, test))]
 async fn retry_service_start<Start, StartFuture>(
     attempts: usize,
     retry_delay: std::time::Duration,
@@ -62,6 +62,7 @@ where
     let attempts = NonZeroUsize::new(attempts).ok_or_else(|| anyhow::anyhow!("service start failed"))?;
     retry(RetryPolicy::fixed(attempts, retry_delay), |attempt| {
         // The Windows Service IPC future would otherwise inflate every enclosing lifecycle future.
+        let started = tokio::time::Instant::now();
         let future = Box::pin(start());
         async move {
             future.await.map_err(|error| {
@@ -72,9 +73,13 @@ where
                     attempt + 1,
                     attempts
                 );
-                if error
-                    .downcast_ref::<service::ServiceStartRefusal>()
-                    .is_some_and(|refusal| service::StageRequest::is_about_the_bundle(refusal.code))
+                if started.elapsed() > std::time::Duration::from_secs(10)
+                    || error
+                        .downcast_ref::<service::ServiceStartRefusal>()
+                        .is_some_and(|refusal| {
+                            let failures = crate::core::runstate::RUN_STATE.start_failures.lock();
+                            failures.refusal.is_some() || failures.allow_fallback(Some(refusal.code), false)
+                        })
                 {
                     RetryError::Stop(error)
                 } else {
@@ -360,7 +365,10 @@ impl CoreManager {
             .update_socket_path(dirs::path_to_str(&service_ipc)?.to_owned())?;
 
         if self.start_core_by_service_with_config(&config_file).await? == ServiceStart::ConfigChanged {
-            self.apply_config_by_service(&config_file).await?;
+            if !crate::moonsage::core_liveness::defer_reattached_reload() {
+                crate::moonsage::core_liveness::after_reattach(self.apply_config_by_service(&config_file).await)?;
+            }
+            crate::moonsage::core_heal::cancel();
         }
         Ok(())
     }
@@ -372,11 +380,15 @@ impl CoreManager {
         let outcome = retry_service_start(timing::SERVICE_START_RETRIES, timing::SERVICE_START_RETRY_DELAY, || {
             service::run_core_by_service(config_file)
         })
-        .await?;
+        .await;
         #[cfg(not(target_os = "windows"))]
-        let outcome = service::run_core_by_service(config_file).await?;
+        let outcome = service::run_core_by_service(config_file).await;
+        let outcome = outcome.inspect_err(crate::moonsage::core_heal::start_failed)?;
         self.mark_core_ready();
         self.core_started(RunningMode::Service);
+        if outcome != ServiceStart::ConfigChanged {
+            crate::moonsage::core_heal::cancel();
+        }
         if outcome == ServiceStart::Started {
             self.restore_selected_nodes().await;
         }
@@ -698,5 +710,26 @@ mod tests {
         // Windows PIDs are multiples of four; this one is effectively impossible.
         let result = create_and_assign_sidecar_job(0xFFFF_FFFC);
         assert!(result.is_err(), "expected Err for a non-existent PID");
+    }
+}
+
+#[cfg(test)]
+mod service_retry_tests {
+    use std::time::Duration;
+    #[tokio::test(start_paused = true)]
+    async fn slow_windows_failures_defer_to_background_recovery() {
+        for (seconds, expected) in [(1, 5), (11, 1)] {
+            let mut calls = 0;
+            let result = super::retry_service_start(5, Duration::ZERO, || {
+                calls += 1;
+                async move {
+                    tokio::time::sleep(Duration::from_secs(seconds)).await;
+                    anyhow::bail!("pipe unavailable")
+                }
+            })
+            .await;
+            assert!(result.is_err());
+            assert_eq!(calls, expected);
+        }
     }
 }

@@ -7,7 +7,7 @@ import {
   takeServiceFallbackNotice,
   takeServiceRepairNotice,
 } from '@/services/cmds'
-import { showNotice } from '@/services/notice-service'
+import { hideNotice, showNotice } from '@/services/notice-service'
 import { revalidateQueries } from '@/services/query-client'
 import { requestService } from '@/services/service-request'
 import type { AppStoreAction } from '@/store/app-state'
@@ -30,6 +30,7 @@ vi.mock('@/services/cmds', () => ({
 }))
 vi.mock('@/services/service-request', () => ({ requestService: vi.fn() }))
 vi.mock('@/services/notice-service', () => ({
+  hideNotice: vi.fn(),
   showNotice: { info: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }))
 vi.mock('@/services/query-client', () => ({
@@ -111,6 +112,7 @@ it.each([
     expect(showNotice.error).toHaveBeenCalledExactlyOnceWith(
       'settings.feedback.errors.clash.startFailed',
       detail,
+      0,
     )
   },
 )
@@ -128,18 +130,33 @@ it('delivers an early core startup failure once after listeners mount', async ()
   expect(showNotice.error).toHaveBeenCalledExactlyOnceWith(
     'settings.feedback.errors.clash.startFailed',
     detail,
+    0,
   )
+})
+
+it('keeps a newer failure when the previous read comes back empty', async () => {
+  const bus = await mountBus()
+  vi.mocked(getCoreStartupError)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({ kind: 'startFailed', detail: 'timeout' })
+  bus.onWindowFocus()
+  bus.onWindowFocus()
+  await flush()
+  expect(showNotice.error).toHaveBeenCalledOnce()
 })
 
 it('shows the same core failure again after the core has started in between', async () => {
   const failure = { kind: 'serviceCoreStopped', detail: 'stopped' } as const
+  vi.mocked(showNotice.error).mockReturnValueOnce(42)
   vi.mocked(getCoreStartupError).mockResolvedValue(failure)
   const bus = await mountBus()
   bus.handlers['verge://notice-message'](['core_start::error', ''])
   await flush()
 
   // The core started and stopped again before the window handled either event.
+  expect(hideNotice).not.toHaveBeenCalled()
   bus.handlers['verge://run-state-changed']({ mode: 'Service' } as RunState)
+  expect(hideNotice).toHaveBeenCalledWith(42)
   bus.handlers['verge://notice-message'](['core_start::error', ''])
   await flush()
   expect(showNotice.error).toHaveBeenCalledTimes(2)

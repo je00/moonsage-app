@@ -13,7 +13,7 @@ use std::process::Stdio;
 use std::sync::Mutex as StdMutex;
 use std::sync::{
     Arc,
-    atomic::{AtomicU32, AtomicU64, Ordering},
+    atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
 };
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::AsyncBufReadExt;
@@ -25,7 +25,22 @@ use tokio::{
 };
 use tracing::{error, info, warn};
 
-pub(super) const CORE_IPC_READY_TIMEOUT: Duration = Duration::from_secs(15);
+static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
+
+pub fn request_shutdown() {
+    SHUTTING_DOWN.store(true, Ordering::Release);
+}
+
+pub(super) fn reset_shutdown() {
+    SHUTTING_DOWN.store(false, Ordering::Release);
+}
+
+fn ensure_start_allowed() -> Result<()> {
+    anyhow::ensure!(!SHUTTING_DOWN.load(Ordering::Acquire), "service is shutting down");
+    Ok(())
+}
+
+pub(super) const CORE_IPC_READY_TIMEOUT: Duration = Duration::from_secs(30);
 const CORE_IPC_POLL_INTERVAL: Duration = Duration::from_millis(50);
 /// Time the core gets after SIGTERM to shut down before SIGKILL.
 pub(super) const CORE_TERM_GRACE: Duration = Duration::from_secs(3);
@@ -69,9 +84,17 @@ impl CoreExitInfo {
     }
 }
 
+enum Restart {
+    Ready,
+    Stopped,
+    Retry,
+}
+
 pub struct ChildGuard {
     core_sha256: Option<String>,
     child: Option<Child>,
+    #[cfg(test)]
+    refuse_termination: bool,
     readers: Vec<JoinHandle<()>>,
 }
 
@@ -101,8 +124,31 @@ impl ChildGuard {
         }
     }
 
+    async fn await_restart(
+        &mut self,
+        path: String,
+        owner: OwnerIdentity,
+        shutdown: &mut oneshot::Receiver<Option<Instant>>,
+    ) -> Result<Restart> {
+        let outcome = tokio::select! {
+            biased;
+            _ = shutdown => Restart::Stopped,
+            result = self.await_ipc(path, owner) => match result {
+                Ok(()) => return Ok(Restart::Ready),
+                Err(error) => {
+                    error!("Failed to secure restarted core IPC: {error:#}");
+                    Restart::Retry
+                }
+            }
+        };
+        self.terminate(Duration::ZERO).await?;
+        Ok(outcome)
+    }
+
     /// Stops the core and drains its output; a zero `grace` kills at once.
     async fn terminate(&mut self, grace: Duration) -> Result<()> {
+        #[cfg(test)]
+        anyhow::ensure!(!self.refuse_termination, "simulated termination failure");
         let Some(child) = self.child.as_mut() else {
             self.drain_output().await;
             info!("No running core process found");
@@ -319,6 +365,14 @@ async fn write_runtime_record_for_config(
     .with_context(|| format!("failed to write core runtime record {context}"))
 }
 
+async fn track_failed_restart(child: ChildGuard, config: &ClashConfig, failed_child: &Mutex<Option<ChildGuard>>) {
+    if let Err(error) = write_runtime_record_for_config(&child, config, "after failed restart cleanup").await {
+        warn!("Failed to record unconfirmed restarted core cleanup: {error:#}");
+    }
+    *failed_child.lock().await = Some(child);
+    set_core_lifecycle_state(ServiceLifecycleState::Fatal);
+}
+
 #[derive(Default)]
 pub(super) struct ConfigDigests {
     pub(super) applied: Option<String>,
@@ -380,6 +434,7 @@ impl CoreManager {
     }
 
     pub async fn start_core(&self, config: ClashConfig, owner: OwnerIdentity) -> Result<()> {
+        ensure_start_allowed()?;
         ensure_startup_reconciled()?;
         set_core_lifecycle_state(ServiceLifecycleState::Starting);
         if self.running_pid.load(Ordering::Relaxed) != 0 || self.execution.lock().await.is_some() {
@@ -618,6 +673,9 @@ impl CoreManager {
                         }
                     }
 
+                    if SHUTTING_DOWN.load(Ordering::Acquire) {
+                        break 'watchdog;
+                    }
                     if let Err(error) = prepare_core_ipc_socket(&config.core_config.core_ipc_path, &owner) {
                         error!("Failed to prepare core IPC before restart: {error:#}");
                         consecutive_attempt += 1;
@@ -630,38 +688,35 @@ impl CoreManager {
                     match run_with_logging(&config, &owner, &config_digests).await {
                         Ok(mut new_guard) => {
                             let new_pid = new_guard.id();
-                            if let Err(error) = new_guard
-                                .await_ipc(config.core_config.core_ipc_path.clone(), owner.clone())
+                            match new_guard
+                                .await_restart(
+                                    config.core_config.core_ipc_path.clone(),
+                                    owner.clone(),
+                                    &mut shutdown_rx,
+                                )
                                 .await
                             {
-                                error!("Failed to secure restarted core IPC: {error:#}");
-                                if let Err(kill_error) = new_guard.terminate(Duration::ZERO).await {
+                                Ok(Restart::Ready) => {}
+                                Ok(Restart::Stopped) => break 'watchdog,
+                                Err(kill_error) => {
                                     error!("Failed to terminate core after IPC hardening failure: {kill_error:#}");
                                     let now_secs = unix_timestamp_secs();
                                     running_pid_arc.store(new_pid.unwrap_or_default(), Ordering::Release);
                                     *start_time_arc.lock().await = Some(Instant::now());
                                     started_at_arc.store(now_secs, Ordering::Relaxed);
-                                    if let Err(record_error) = write_runtime_record_for_config(
-                                        &new_guard,
-                                        &config,
-                                        "after failed restart cleanup",
-                                    )
-                                    .await
-                                    {
-                                        warn!("Failed to record unconfirmed restarted core cleanup: {record_error:#}");
-                                    }
-                                    *failed_child_arc.lock().await = Some(new_guard);
-                                    set_core_lifecycle_state(ServiceLifecycleState::Fatal);
+                                    track_failed_restart(new_guard, &config, &failed_child_arc).await;
                                     return Err(kill_error
                                         .context("failed to terminate restarted core after IPC hardening failure"));
                                 }
-                                consecutive_attempt += 1;
-                                let now = Instant::now();
-                                restart_timestamps.retain(|timestamp| {
-                                    now.duration_since(*timestamp) < watchdog_config.restart_window
-                                });
-                                restart_timestamps.push(now);
-                                continue;
+                                Ok(Restart::Retry) => {
+                                    consecutive_attempt += 1;
+                                    let now = Instant::now();
+                                    restart_timestamps.retain(|timestamp| {
+                                        now.duration_since(*timestamp) < watchdog_config.restart_window
+                                    });
+                                    restart_timestamps.push(now);
+                                    continue;
+                                }
                             }
                             if let Err(record_error) =
                                 write_runtime_record_for_config(&new_guard, &config, "after restart").await
@@ -731,6 +786,10 @@ impl CoreManager {
         Ok(())
     }
 
+    pub(super) async fn occupies_execution(&self) -> bool {
+        self.running_pid.load(Ordering::Relaxed) != 0 || self.execution.lock().await.is_some()
+    }
+
     pub(super) async fn status(&self) -> CoreStatusSnapshot {
         CoreStatusSnapshot {
             core_pid: non_zero_u32(self.running_pid.load(Ordering::Relaxed)),
@@ -794,6 +853,7 @@ async fn run_with_logging(
     *digests = ConfigDigests { applied, staged: None };
     drop(digests);
     let args = core_args(config);
+    ensure_start_allowed()?;
     set_or_update_writer(&config.log_config)?;
 
     #[cfg(windows)]
@@ -826,6 +886,8 @@ async fn run_with_logging(
     let mut child_guard = ChildGuard {
         core_sha256,
         child: Some(child),
+        #[cfg(test)]
+        refuse_termination: false,
         readers: Vec::new(),
     };
 
@@ -980,6 +1042,7 @@ async fn secure_core_ipc_socket(core_ipc_path: String, owner: OwnerIdentity, exp
         let mut found = false;
         let deadline = tokio::time::Instant::now() + CORE_IPC_READY_TIMEOUT;
         loop {
+            ensure_start_allowed()?;
             match tokio::fs::symlink_metadata(&target).await {
                 Ok(metadata) if metadata.file_type().is_socket() => {
                     found = true;
@@ -1046,6 +1109,7 @@ async fn secure_core_ipc_socket(core_ipc_path: String, owner: OwnerIdentity, exp
         pipe.push(0);
         let deadline = tokio::time::Instant::now() + CORE_IPC_READY_TIMEOUT;
         let handle_value = loop {
+            ensure_start_allowed()?;
             let handle_value = unsafe {
                 CreateFileW(
                     pipe.as_ptr(),
@@ -1141,6 +1205,160 @@ mod tests {
     use serial_test::serial;
     use std::os::unix::fs::PermissionsExt as _;
     use std::time::Duration;
+
+    #[test]
+    fn watchdog_can_exhaust_its_budget() {
+        let cfg = super::WatchdogConfig::default();
+        let delay: Duration = (0..cfg.max_restarts)
+            .map(|n| super::backoff_delay(n, cfg.max_backoff))
+            .sum();
+        assert!(delay + super::CORE_IPC_READY_TIMEOUT * cfg.max_restarts < cfg.restart_window);
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn shutdown_interrupts_start_and_wins_over_a_ready_socket() -> anyhow::Result<()> {
+        let directory = std::env::temp_dir().join(format!("ms-stop-{}", std::process::id()));
+        std::fs::create_dir(&directory)?;
+        let path = directory.join("core.sock");
+        let owner = OwnerIdentity::Unix {
+            uid: unsafe { platform_lib::geteuid() },
+            gid: unsafe { platform_lib::getegid() },
+        };
+        let wait = || secure_core_ipc_socket(path.to_string_lossy().into_owned(), owner.clone(), None);
+        let waiting = wait();
+        tokio::pin!(waiting);
+        tokio::select! {
+            result = &mut waiting => panic!("unexpected early result {result:?}"),
+            () = tokio::time::sleep(super::CORE_IPC_POLL_INTERVAL) => super::request_shutdown(),
+        }
+        let interrupted = tokio::time::timeout(Duration::from_secs(2), waiting).await;
+        let listener = tokio::net::UnixListener::bind(&path)?;
+        let simultaneous = wait().await;
+        let start = super::CoreManager::new()
+            .start_core(crate::ClashConfig::default(), owner.clone())
+            .await;
+        super::reset_shutdown();
+        let resumed = wait().await;
+        drop(listener);
+        std::fs::remove_file(path)?;
+        std::fs::remove_dir(directory)?;
+        for result in [interrupted?, simultaneous, start] {
+            assert!(result.unwrap_err().to_string().contains("shutting down"));
+        }
+        resumed
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn watchdog_shutdown_reaps_the_restarting_child_before_returning() -> anyhow::Result<()> {
+        let child = tokio::process::Command::new("/bin/sleep").arg("30").spawn()?;
+        let mut guard = super::ChildGuard {
+            core_sha256: None,
+            child: Some(child),
+            refuse_termination: false,
+            readers: vec![],
+        };
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        let path = std::env::temp_dir().join(format!("ms-watch-{}.sock", std::process::id()));
+        let owner = OwnerIdentity::Unix { uid: 0, gid: 0 };
+        let wait = guard.await_restart(path.to_string_lossy().into_owned(), owner, &mut rx);
+        let (result, ()) = tokio::join!(tokio::time::timeout(Duration::from_secs(2), wait), async {
+            tokio::task::yield_now().await;
+            let _ = tx.send(None);
+        });
+        assert!(matches!(result??, super::Restart::Stopped));
+        assert!(guard.inner().is_none());
+        Ok(())
+    }
+
+    #[cfg(feature = "test")]
+    #[tokio::test]
+    #[serial]
+    async fn failed_watchdog_cleanup_keeps_the_runtime_record_until_stop_succeeds() -> anyhow::Result<()> {
+        let manager = super::CoreManager::new();
+        let mut guard = super::ChildGuard {
+            core_sha256: None,
+            child: Some(tokio::process::Command::new("/bin/sleep").arg("30").spawn()?),
+            refuse_termination: true,
+            readers: vec![],
+        };
+        let mut config = crate::ClashConfig::default();
+        config.core_config.core_ipc_path = std::env::temp_dir()
+            .join(format!("ms-retry-{}.sock", std::process::id()))
+            .to_string_lossy()
+            .into_owned();
+        let (tx, mut rx) = tokio::sync::oneshot::channel();
+        let _ = tx.send(None);
+        let pid = guard.id();
+        assert!(
+            guard
+                .await_restart(
+                    config.core_config.core_ipc_path.clone(),
+                    OwnerIdentity::Unix { uid: 0, gid: 0 },
+                    &mut rx
+                )
+                .await
+                .is_err()
+        );
+        super::track_failed_restart(guard, &config, &manager.failed_child).await;
+        assert_eq!(
+            crate::core::state::core_lifecycle_state(),
+            crate::ServiceLifecycleState::Fatal
+        );
+        assert!(manager.stop_core().await.is_err());
+        assert_eq!(
+            crate::core::runtime::read_core_runtime_record().await?.map(|r| r.pid),
+            pid
+        );
+        manager.failed_child.lock().await.as_mut().unwrap().refuse_termination = false;
+        manager.stop_core_by(Some(std::time::Instant::now())).await?;
+        assert!(crate::core::runtime::read_core_runtime_record().await?.is_none());
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn only_the_required_service_core_matches() -> anyhow::Result<()> {
+        let config_path = std::env::temp_dir().join(format!("ms-match-{}.yaml", std::process::id()));
+        std::fs::write(&config_path, "mode: rule\n")?;
+        let mut config = crate::ClashConfig::default();
+        config.core_config.core_path = "/cores/verge-mihomo".into();
+        config.core_config.config_path = config_path.to_string_lossy().into_owned();
+        let mut guard = super::ChildGuard {
+            core_sha256: Some("a".repeat(64)),
+            child: Some(tokio::process::Command::new("/bin/sleep").arg("30").spawn()?),
+            refuse_termination: false,
+            readers: vec![],
+        };
+        super::write_runtime_record_for_config(&guard, &config, "for a test").await?;
+        let require = |digit: &str| crate::CoreRequirement {
+            name: "verge-mihomo".into(),
+            sha256: Some(digit.repeat(64)),
+        };
+        {
+            let manager = super::CORE_MANAGER.lock().await;
+            manager.config_digests.lock().await.applied = Some(crate::management::sha256_file(&config_path)?);
+            *manager.running_config.lock().await = Some(config);
+            manager
+                .running_pid
+                .store(guard.id().unwrap_or_default(), super::Ordering::Release);
+        }
+        let wanted = crate::core::installation::inspect(&[require("a")], true).await;
+        let other = crate::core::installation::inspect(&[require("b")], true).await;
+        std::fs::write(&config_path, "mode: direct\n")?;
+        let changed = crate::core::installation::inspect(&[require("a")], true).await;
+        *super::CORE_MANAGER.lock().await = super::CoreManager::new();
+        crate::core::runtime::remove_core_runtime_record().await;
+        std::fs::remove_file(&config_path)?;
+        if let Some(child) = guard.child.as_mut() {
+            child.kill().await?;
+        }
+        assert!(wanted?.running_core_matches);
+        assert!(!other?.running_core_matches, "another core digest");
+        assert!(!changed?.running_core_matches, "another configuration");
+        Ok(())
+    }
 
     #[tokio::test]
     #[serial]

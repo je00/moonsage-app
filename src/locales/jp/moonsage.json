@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "接続を復元しています…"
+  },
   "serviceUpdate": {
     "required": "バックグラウンドサービスの更新が必要です",
     "available": "バックグラウンドコンポーネントを更新できます。接続が約1秒間切れます。",

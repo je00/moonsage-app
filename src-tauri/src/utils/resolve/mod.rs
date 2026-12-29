@@ -14,7 +14,10 @@ use crate::{
         service::{SERVICE_MANAGER, ServiceManager},
         tray::Tray,
     },
-    core::{auto_backup::AutoBackupManager, lightweight::auto_lightweight_boot},
+    core::{
+        auto_backup::AutoBackupManager,
+        lightweight::{auto_lightweight_boot, silent_lightweight_boot},
+    },
     feat,
     process::AsyncHandler,
     utils::{init, server, window_manager::WindowManager},
@@ -70,12 +73,26 @@ async fn resolve_setup() {
     #[cfg(target_os = "macos")]
     resolve_dock_show().await;
     init_startup_script().await;
-    init_service_manager().await;
-    let config_initialized = init_verge_config_before_window().await;
-    // MoonSage（92b 复看低 N3）：Linux 上外部控制开着、密钥是空或默认值：起内核以前换成随机的
-    #[cfg(target_os = "linux")]
-    crate::moonsage::controller_secret::ensure_on_startup().await;
-    init_window().await;
+    let service_restoring = init_service_manager().await;
+    let config_initialized = open_ui(
+        service_restoring,
+        async {
+            let initialized = init_verge_config_before_window().await;
+            // MoonSage（92b 复看低 N3）：Linux 上外部控制开着、密钥是空或默认值：起内核以前换成随机的
+            #[cfg(target_os = "linux")]
+            crate::moonsage::controller_secret::ensure_on_startup().await;
+            initialized
+        },
+        init_window(),
+        async {
+            init_tray().await;
+            refresh_tray_menu().await;
+            // Later it would close a window opened from this tray.
+            silent_lightweight_boot().await;
+        },
+        SERVICE_MANAGER.wait_restored(),
+    )
+    .await;
     feat::reconcile_startup_tun_availability().await;
     init_resources().await;
     if let Err(e) = init::init_dns_config().await {
@@ -96,10 +113,21 @@ async fn resolve_setup() {
 
     let _ = futures::join!(
         core_init,
-        init_tray(),
+        async {
+            if !service_restoring {
+                init_tray().await;
+            }
+            // MoonSage：托盘建好后开始问 moonsaged。它会重载配置，所以要等到服务状态已知
+            crate::moonsage::poller::start();
+        },
         init_timer(),
         init_hotkey(),
-        init_auto_lightweight_boot(),
+        async {
+            init_auto_lightweight_boot().await;
+            if !service_restoring {
+                silent_lightweight_boot().await;
+            }
+        },
         init_auto_backup(),
         init_silent_updater(),
     );
@@ -113,6 +141,24 @@ async fn resolve_setup() {
     Handle::refresh_clash();
     refresh_tray_menu().await;
     resolve_done();
+}
+
+/// The window and tray must not wait for a service that is still restoring its core.
+/// Everything after this reads the service status and must.
+async fn open_ui<T>(
+    service_restoring: bool,
+    before_window: impl Future<Output = T>,
+    window: impl Future<Output = ()>,
+    tray: impl Future<Output = ()>,
+    restored: impl Future<Output = ()>,
+) -> T {
+    let prepared = before_window.await;
+    window.await;
+    if service_restoring {
+        tray.await;
+        restored.await;
+    }
+    prepared
 }
 
 pub async fn resolve_reset_async() -> Result<(), anyhow::Error> {
@@ -219,7 +265,6 @@ async fn init_work_config() {
 
 async fn init_tray() {
     logging_error!(Type::Setup, Tray::global().init().await);
-    crate::moonsage::poller::start(); // MoonSage：托盘建好后开始问 moonsaged
 }
 
 async fn init_verge_config() {
@@ -233,10 +278,10 @@ async fn init_verge_config_before_window() -> bool {
     success
 }
 
-async fn init_service_manager() {
+async fn init_service_manager() -> bool {
     clash_verge_service_ipc::set_config(Some(ServiceManager::config())).await;
 
-    SERVICE_MANAGER.detect_startup_status().await;
+    SERVICE_MANAGER.detect_startup_status().await
 }
 
 async fn init_core_manager() -> bool {
@@ -274,4 +319,33 @@ fn resolve_done() {
 
 pub(crate) fn is_resolve_done() -> bool {
     RESOLVE_DONE.load(Ordering::Acquire)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::open_ui;
+    use crate::core::runstate::{FakeEnv, RunStateStore};
+    use parking_lot::Mutex;
+    use std::time::Duration;
+
+    #[tokio::test(start_paused = true)]
+    async fn the_window_and_tray_open_while_the_service_restores_its_core() {
+        let store = RunStateStore::new(FakeEnv::new().service_unreachable());
+        let opened = Mutex::new(Vec::new());
+        let startup = open_ui(
+            true,
+            async {},
+            async { opened.lock().push("window") },
+            async { opened.lock().push("tray") },
+            async {
+                let _ = store.await_ready(61, Duration::from_millis(500)).await;
+            },
+        );
+
+        let still_waiting = tokio::time::timeout(Duration::from_secs(1), startup).await.is_err();
+
+        assert!(still_waiting, "config and the core must wait for the service");
+        assert_eq!(*opened.lock(), ["window", "tray"]);
+        assert!(!store.state().service_needs_attention());
+    }
 }

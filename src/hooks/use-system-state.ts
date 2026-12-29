@@ -18,11 +18,19 @@ const unknownRunState: RunState = {
   serviceNeedsAttention: false,
 }
 
+/** At login the service can take a while to restore its core; until it answers, nothing is known. */
+export const isServiceRestoring = (runState: RunState | null | undefined) =>
+  runState?.service === 'unknown' &&
+  runState.mode === 'NotRunning' &&
+  !runState.sidecarAllowed &&
+  !runState.opInFlight
+
 /** Event-driven run state; Rust owns all derived availability decisions. */
 export function useSystemState() {
   const { readRunState } = useAppReads()
   const snapshot = useRunState()
   const runState = snapshot ?? unknownRunState
+  const restoring = isServiceRestoring(snapshot)
 
   return {
     runState,
@@ -33,7 +41,8 @@ export function useSystemState() {
     isTunModeAvailable: runState.tunCapable,
     serviceNeedsAttention: runState.serviceNeedsAttention,
     mutateSystemState: readRunState,
-    isLoading: snapshot == null,
+    isServiceRestoring: restoring,
+    isLoading: snapshot == null || restoring,
   }
 }
 

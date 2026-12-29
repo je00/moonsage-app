@@ -33,6 +33,7 @@
 - src/core/desired.rs
 - src/core/installation.rs
 - src/core/launch.rs（MoonSage 新加）
+- src/core/maintenance.rs
 - src/core/manager.rs
 - src/core/mod.rs
 - src/core/owner.rs

@@ -262,6 +262,7 @@ pub enum ServiceErrorCode {
     ProxyClearFailed = 1010,
     ProxyApplyFailed = 1011,
     AppDataRootNotOwned = 1012,
+    CoreStartFailed = 1013,
 }
 
 pub fn owner_key(identity: &OwnerIdentity) -> String {

@@ -6,6 +6,7 @@ import {
 } from 'tauri-plugin-mihomo-api'
 
 import { useClashInfo, useRuntimeConfig } from '@/hooks/use-clash'
+import { isServiceRestoring } from '@/hooks/use-system-state'
 import { useVerge } from '@/hooks/use-verge'
 import { getProxyView, getSystemProxy } from '@/services/cmds'
 import { useQuery } from '@/services/query-client'
@@ -96,7 +97,7 @@ export const AppDataProvider = ({
 
   // Store-owned run state; the event bus and the store's safety net write it.
   const runState = useRunState()
-  const isRunningModePending = runState == null
+  const isRunningModePending = runState == null || isServiceRestoring(runState)
   const runningMode = runState?.mode
 
   const refreshProxy = useStableFn(_refetchProxyView)

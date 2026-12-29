@@ -23,7 +23,7 @@ use crate::{
 static CLIENT_CONFIG: Lazy<Arc<RwLock<Option<IpcConfig>>>> = Lazy::new(|| Arc::new(RwLock::new(None)));
 
 static IPC_AUTH_HEADER_KEY: &str = "X-IPC-Magic";
-const LIFECYCLE_TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const LIFECYCLE_TIMEOUT: Duration = Duration::from_secs(50);
 // Large cache chunks need a longer timeout than control messages.
 const RUNTIME_FILE_TIMEOUT: Duration = Duration::from_secs(15);
 

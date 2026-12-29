@@ -31,10 +31,8 @@ MoonSage Desktop 在 Clash Verge Rev 的基础上集成 MoonSage 内网管理体
 ### 签名现状与系统放行
 
 - **Windows（未代码签名）**：Windows 安装包（`MoonSage_<版本>_x64-setup.exe`）**没有代码签名**，首次运行会触发 SmartScreen 提示「Windows 已保护你的电脑」。请先按下方核对 `SHA256SUMS`，确认一致后点击 **「更多信息」→「仍要运行」**。
-- **macOS（首版未签名、未公证）**：首个公开发布版本的 macOS 安装包（`.dmg`）**尚未经过 Apple Developer 签名与公证**，从浏览器下载后首次打开会被系统拦下。请先核对 `SHA256SUMS`，再按以下步骤放行（待正式签名公证启用后将替换此说明）：
-  1. 打开 `.dmg`，将 `MoonSage` 拖入「应用程序」；
-  2. 双击尝试打开一次，随后打开 **「系统设置」→「隐私与安全性」**，下滑找到 MoonSage 被阻止的提示，点击 **「仍要打开」** 并输入密码；
-  3. 备用命令行方式：`xattr -dr com.apple.quarantine /Applications/MoonSage.app`。
+- **macOS（0.8.0 起已签名、公证）**：`.dmg` 和里面的 App 用 Apple Developer ID 签名（Team ID `AFN2B7QTQS`）并经过 Apple 公证。从浏览器下载后打开 `.dmg`，把 `MoonSage` 拖入「应用程序」再双击；系统问是否打开从互联网下载的 App 时点「打开」，不用另外放行。
+  - 0.7.0 没有签名和公证，第一次打开会被系统拦下：先核对 `SHA256SUMS`，双击一次，再到 **「系统设置」→「隐私与安全性」** 点 MoonSage 那条的 **「仍要打开」**（命令行：`xattr -dr com.apple.quarantine /Applications/MoonSage.app`）。
 - **Linux**：`.deb` 包提供 `SHA256SUMS` 与 GitHub 构建来源证明。
 
 ### 核对 `SHA256SUMS` 与构建来源证明

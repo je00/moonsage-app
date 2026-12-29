@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // MoonSage 新加
 use crate::config::{Config, MixedPort};
+use crate::core::runstate::OwnerRecoveryReason;
 use crate::core::{CoreManager, handle::Handle, manager::RunningMode, service};
 use crate::utils::{dirs, server};
 use anyhow::{Context as _, Result, ensure};
@@ -13,7 +14,42 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 const RECORD: &str = "core-handoff.json";
-static FIRST_START: AtomicBool = AtomicBool::new(true);
+
+struct AttachAttempts {
+    first: AtomicBool,
+    retry: AtomicBool,
+}
+
+impl AttachAttempts {
+    const fn new() -> Self {
+        Self {
+            first: AtomicBool::new(true),
+            retry: AtomicBool::new(false),
+        }
+    }
+
+    fn recover(&self, reason: OwnerRecoveryReason) {
+        self.retry
+            .store(reason == OwnerRecoveryReason::TransportFailure, Ordering::Release);
+    }
+
+    fn take_first_start(&self) -> Option<bool> {
+        let first = self.first.swap(false, Ordering::AcqRel);
+        let retry = self.retry.swap(false, Ordering::AcqRel);
+        (first || retry).then_some(first)
+    }
+}
+
+static ATTEMPTS: AttachAttempts = AttachAttempts::new();
+
+pub(crate) fn after_owner_loss(reason: OwnerRecoveryReason) {
+    ATTEMPTS.recover(reason);
+}
+
+pub(crate) fn retry() {
+    after_owner_loss(OwnerRecoveryReason::TransportFailure);
+}
+
 static UPDATED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -241,13 +277,14 @@ pub(crate) enum ServiceStart {
 }
 
 pub(crate) async fn try_reattach(owner: &OwnerCredentials, start: &StartClashRequest) -> Option<ServiceStart> {
-    if !FIRST_START.swap(false, Ordering::Relaxed) {
-        return None;
-    }
+    let first_start = ATTEMPTS.take_first_start()?;
+    #[cfg(not(target_os = "macos"))]
+    let _ = first_start;
     match attach(owner, start).await {
         Ok(result) => {
             let changed =
                 result.unconfirmed_config_sha256.is_some() || start.runtime.config_sha256() != result.config_sha256;
+            super::core_liveness::reattached(result.unconfirmed_config_sha256.as_deref());
             service::activate_service_session(
                 result.session.generation,
                 start.proposed_session_token.clone(),
@@ -255,7 +292,7 @@ pub(crate) async fn try_reattach(owner: &OwnerCredentials, start: &StartClashReq
             )
             .await;
             #[cfg(target_os = "macos")]
-            if remote_upgrade::require_reattach() {
+            if first_start && remote_upgrade::require_reattach() {
                 // Applying a new runtime here can fall back to replacing the
                 // core. Keep its live configuration until a later user action.
                 if changed {
@@ -278,7 +315,7 @@ pub(crate) async fn try_reattach(owner: &OwnerCredentials, start: &StartClashReq
             // Normal startup would replace the running core and break every
             // connection. Leave it untouched for the worker to restore the app.
             #[cfg(target_os = "macos")]
-            if remote_upgrade::require_reattach() {
+            if first_start && remote_upgrade::require_reattach() {
                 logging!(error, Type::Service, "Remote upgrade could not reattach: {error}");
                 std::process::exit(1);
             }
@@ -379,4 +416,20 @@ pub(crate) fn proxy_matches(sys: &sysproxy::Sysproxy, auto: &sysproxy::Autoproxy
         }
     }
     Ok(current.enable == sys.enable && global_matches && pac.enable == auto.enable && (!auto.enable || pac == *auto))
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    use super::*;
+    #[test]
+    fn transport_recovery_never_repeats_remote_upgrade_semantics() {
+        let attempts = AttachAttempts::new();
+        assert_eq!(attempts.take_first_start(), Some(true));
+        assert_eq!(attempts.take_first_start(), None);
+        attempts.recover(OwnerRecoveryReason::SameOwnerFailure);
+        assert_eq!(attempts.take_first_start(), None);
+        attempts.recover(OwnerRecoveryReason::TransportFailure);
+        assert_eq!(attempts.take_first_start(), Some(false));
+        assert_eq!(attempts.take_first_start(), None);
+    }
 }

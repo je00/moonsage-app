@@ -84,6 +84,7 @@ fn run_service() -> platform_lib::Result<()> {
     let event_handler = move |control_event| -> ServiceControlHandlerResult {
         match control_event {
             ServiceControl::Stop | ServiceControl::Shutdown => {
+                clash_verge_service_ipc::request_shutdown();
                 let _ = shutdown_tx.try_send(());
                 ServiceControlHandlerResult::NoError
             }

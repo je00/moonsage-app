@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "Bağlantı geri yükleniyor…"
+  },
   "serviceUpdate": {
     "required": "Arka plan hizmeti güncellenmeli",
     "available": "Arka plan bileşenleri için güncelleme var. Bağlantı yaklaşık 1 saniye kesilecek.",

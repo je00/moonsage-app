@@ -15,15 +15,22 @@ import { requestService } from '@/services/service-request'
 type NavigateFunction = (path: string, options?: any) => void
 type TranslateFunction = (key: string) => string
 
+let startupNotice: number | null = null
 let shownStartupError: string | null = null
 // Reads can settle out of order; only the newest may act, and a reset counts as one.
 let startupErrorReads = 0
 let settledStartupErrorRead = 0
 let shownOwnerNotice: number | null = null
 
+const clearStartupNotice = () => {
+  if (startupNotice !== null) hideNotice(startupNotice)
+  startupNotice = null
+  shownStartupError = null
+}
+
 /** A running core has resolved every failure shown before it. */
 export const forgetShownStartupError = () => {
-  shownStartupError = null
+  clearStartupNotice()
   settledStartupErrorRead = ++startupErrorReads
 }
 
@@ -60,7 +67,7 @@ const handlers: Record<
         if (read < settledStartupErrorRead) return
         settledStartupErrorRead = read
         if (!failure) {
-          shownStartupError = null
+          clearStartupNotice()
           return
         }
         const window = getCurrentWindow()
@@ -76,11 +83,13 @@ const handlers: Record<
           shownStartupError !== shown
         ) {
           shownStartupError = shown
-          showNotice.error(
+          if (startupNotice !== null) hideNotice(startupNotice)
+          startupNotice = showNotice.error(
             failure.kind === 'serviceCoreStopped'
               ? 'settings.feedback.errors.clash.serviceCoreStopped'
               : 'settings.feedback.errors.clash.startFailed',
             failure.detail,
+            0,
           )
         }
       })

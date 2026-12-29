@@ -85,10 +85,10 @@ pub(super) fn matches(installed: &str) -> bool {
 
 // Compare only the requested core. A different, independently installed
 // channel must not cause the currently selected one to restart.
-pub(super) async fn running_core_matches(requirements: &[CoreRequirement], busy: bool) -> Result<bool> {
+pub(super) async fn running_core_matches(requirements: &[CoreRequirement], managed: bool) -> Result<bool> {
     let manager = CORE_MANAGER.lock().await;
     let Some((pid, config)) = manager.running_core_config().await else {
-        return Ok(!busy);
+        return Ok(!managed);
     };
     let config = config.core_config;
     let name = Path::new(&config.core_path).file_name().context("missing core name")?;

@@ -231,7 +231,7 @@ pub enum ServiceStatus {
 
 impl ServiceStatus {
     /// Flattens Run State using legacy precedence: action, Sidecar allowance, then health.
-    fn from_run_state(state: &RunState) -> Self {
+    pub(super) fn from_run_state(state: &RunState) -> Self {
         if let Some(action) = state.pending {
             return match action {
                 PendingAction::Install => Self::InstallRequired,
@@ -927,6 +927,14 @@ pub(super) async fn stage_runtime_by_service(config_file: &Path) -> Result<Stage
         .context("Clash Verge Service 未返回运行时暂存结果")
 }
 
+pub(crate) fn staged_config_digest() -> Result<String> {
+    ACTIVE_SERVICE_SESSION
+        .lock()
+        .as_ref()
+        .and_then(|active| active.staged_config_sha256.clone())
+        .context("missing staged digest")
+}
+
 pub(super) async fn confirm_runtime_reload() -> Result<()> {
     let (session, digest) = match ACTIVE_SERVICE_SESSION.lock().as_mut() {
         Some(active) => {
@@ -944,7 +952,7 @@ pub(super) async fn confirm_runtime_reload() -> Result<()> {
 }
 
 #[derive(Debug)]
-pub(super) struct ServiceStartRefusal {
+pub(crate) struct ServiceStartRefusal {
     pub code: u16,
     pub core_path: String,
     pub message: String,
@@ -966,9 +974,8 @@ fn record_service_start_refusal<E: RunStateEnv>(
     store: &RunStateStore<E>,
     refusal: ServiceStartRefusal,
 ) -> anyhow::Error {
-    // A proxy clear failure is about the system network settings; repairing the service cannot fix it.
-    if store.state().mode == crate::core::manager::RunningMode::NotRunning
-        && refusal.code != ServiceErrorCode::ProxyClearFailed as u16
+    if store.start_failures.lock().record(refusal.code, &refusal.message)
+        && store.state().mode == crate::core::manager::RunningMode::NotRunning
     {
         store.observe(ServiceHealth::Unavailable(refusal.to_string()));
     }
@@ -1002,6 +1009,8 @@ pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<Se
     let response = match clash_verge_service_ipc::start_clash(&credentials, &request).await {
         Ok(response) => response,
         Err(error) => {
+            reattach::retry();
+            RUN_STATE.start_failures.lock().record(408, "");
             tracing::Span::current().record("outcome", "ipc-unreachable");
             start_owner_monitor();
             return Err(error).context("无法连接到Clash Verge Service");
@@ -1040,6 +1049,7 @@ pub(super) async fn start_with_existing_service(config_file: &Path) -> Result<Se
     }
 
     let result = response.data.context("Clash Verge Service 未返回会话信息")?;
+    crate::moonsage::core_liveness::reset();
     activate_service_session(
         result.session.generation,
         proposed_session_token,
@@ -1872,7 +1882,7 @@ fn report_service_core_stopped(status: &ServiceStatusSnapshot) {
 }
 
 /// Samples ownership, treating every unusable reply as unreadable.
-async fn read_owner_sample() -> (OwnerSample, Option<ServiceStatusSnapshot>) {
+pub(crate) async fn read_owner_sample() -> (OwnerSample, Option<ServiceStatusSnapshot>) {
     let response = match current_owner_credentials() {
         Ok(credentials) => clash_verge_service_ipc::get_status(&credentials).await,
         Err(error) => Err(error),
@@ -1989,6 +1999,12 @@ async fn recover_after_owner_loss_while_locked(reason: OwnerRecoveryReason) {
     }
     clear_active_service_session();
     CoreManager::global().core_stopped();
+    reattach::after_owner_loss(reason);
+    match reason {
+        OwnerRecoveryReason::Displaced => crate::moonsage::core_heal::cancel(),
+        OwnerRecoveryReason::SameOwnerFailure => crate::moonsage::core_heal::stopped(),
+        OwnerRecoveryReason::TransportFailure => crate::moonsage::core_heal::unavailable(),
+    }
     // A displaced Service may still run TUN for its new owner, and DNS settings are system-wide.
     #[cfg(target_os = "macos")]
     if policy.reset_system_proxy {
@@ -2077,18 +2093,16 @@ impl ServiceManager {
         RUN_STATE.allow_sidecar_for_session()
     }
 
-    pub fn require_install_for_session(&self) -> Result<()> {
-        RUN_STATE.require_install_for_session()
-    }
-
     pub(crate) fn withdraw_sidecar_allowance(&self) -> bool {
         RUN_STATE.withdraw_sidecar_allowance()
     }
 
-    pub async fn detect_startup_status(&self) {
+    /// Returns whether the service is still restoring its core; its status then stays unknown until
+    /// [`Self::wait_restored`] returns.
+    pub async fn detect_startup_status(&self) -> bool {
         if cfg!(feature = "dev-sidecar") {
             RUN_STATE.accept_sidecar();
-            return;
+            return false;
         }
         reattach::prepare_startup();
         // launchd's helper publishes its PID before restoring the core, but listens only after restoration finishes.
@@ -2098,10 +2112,19 @@ impl ServiceManager {
             && !paths.ipc_path().exists()
             && matches!(macos_service_install_marker_exists(), Ok(true))
         {
-            let _ = wait_for_service_ipc().await;
-            return;
+            logging!(
+                info,
+                Type::Service,
+                "Service is still restoring its core; its status is not known yet"
+            );
+            return true;
         }
         RUN_STATE.observe_current_health().await;
+        false
+    }
+
+    pub async fn wait_restored(&self) {
+        let _ = wait_for_service_ipc().await;
     }
 
     fn set_status(&self, status: ServiceStatus) {
@@ -2580,6 +2603,42 @@ mod tests {
         assert!(!store.state().service_usable());
         assert_eq!(status_of(&store), ServiceStatus::NotInstalled);
         assert_eq!(store.generation_count(), generation + 1);
+    }
+
+    #[test]
+    fn core_start_refusal_distinguishes_a_live_service_from_permanent_damage() {
+        for (code, message, retry) in [
+            (1013, "socket timeout", true),
+            (
+                1006,
+                "Failed to start owner core: failed to terminate spawned core",
+                true,
+            ),
+            (1006, "Failed to start owner core: failed to confirm termination", false),
+            (1006, "Failed to stop previous core", false),
+            (1010, "proxy", true),
+            (408, "timeout", true),
+        ]
+        .into_iter()
+        .chain([1, 1001, 1002, 1003, 1004, 1005, 1007, 1008, 1009, 1011, 1012].map(|code| (code, "refused", false)))
+        {
+            let store = fake_store();
+            store.observe(ServiceHealth::Ready);
+            let err = super::record_service_start_refusal(
+                &store,
+                super::ServiceStartRefusal {
+                    code,
+                    message: message.into(),
+                    core_path: "core".into(),
+                },
+            );
+            assert_eq!(store.state().health == ServiceHealth::Ready, retry, "{err}");
+            assert_eq!(store.start_failures.lock().refusal, (!retry).then_some(code));
+            store.observe(ServiceHealth::Unavailable("Sidecar fallback was not safe".into()));
+            assert_eq!(store.start_failures.lock().refusal, (!retry).then_some(code));
+            store.core_started(crate::core::manager::RunningMode::Service);
+            assert_eq!(store.start_failures.lock().refusal, None);
+        }
     }
 
     #[tokio::test]

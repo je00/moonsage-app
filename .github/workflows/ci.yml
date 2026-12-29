@@ -103,4 +103,4 @@ jobs:
       - name: 特权服务 cargo test 正式通道
         if: ${{ !cancelled() }}
         working-directory: crates/clash-verge-service-ipc
-        run: cargo test --lib --features client,standalone,test,response
+        run: cargo test --lib --bins --features client,standalone,test,response

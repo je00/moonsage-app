@@ -39,6 +39,17 @@ impl ServiceError {
         Self::new(ServiceErrorCode::OwnerSwitchFailed, message)
     }
 
+    pub(crate) fn core_start_failed(error: anyhow::Error) -> Self {
+        if let Some(cause) = error.downcast_ref::<Self>() {
+            return cause.clone();
+        }
+        let message = format!("Failed to start owner core: {error:#}");
+        if message.contains("failed to confirm termination") {
+            return Self::owner_switch_failed(message);
+        }
+        Self::new(ServiceErrorCode::CoreStartFailed, message)
+    }
+
     pub(crate) fn protocol_mismatch() -> Self {
         Self::new(
             ServiceErrorCode::ProtocolMismatch,

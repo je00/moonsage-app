@@ -31,11 +31,8 @@ MoonSage Desktop builds on Clash Verge Rev to provide the graphical client for t
 ### Signing Status & OS Bypass Instructions
 
 - **Windows (unsigned)**: Windows installers (`MoonSage_<version>_x64-setup.exe`) are **not code-signed**. Windows SmartScreen may show *"Windows protected your PC"*. Verify `SHA256SUMS` first, then click **"More info" → "Run anyway"**.
-- **macOS (first release unsigned & unnotarized)**: First-release macOS `.dmg` installers are **not yet signed or notarized with an Apple Developer ID**. After verifying `SHA256SUMS`:
-  1. Open the `.dmg` and drag `MoonSage` into Applications;
-  2. Double-click MoonSage once, then open **System Settings → Privacy & Security**, scroll to the MoonSage message, click **"Open Anyway"**, and authenticate;
-  3. CLI fallback: `xattr -dr com.apple.quarantine /Applications/MoonSage.app`.
-  - These steps will be replaced once Apple Developer notarization is enabled.
+- **macOS (signed & notarized since 0.8.0)**: The `.dmg` and the app inside are signed with an Apple Developer ID (Team ID `AFN2B7QTQS`) and notarized by Apple. Download it in a browser, open the `.dmg`, drag `MoonSage` into Applications and double-click it; when macOS asks whether to open an app downloaded from the Internet, click **"Open"**. Nothing else needs to be allowed.
+  - 0.7.0 is not signed or notarized, so macOS blocks its first launch: verify `SHA256SUMS`, double-click it once, then click **"Open Anyway"** next to the MoonSage message in **System Settings → Privacy & Security** (CLI: `xattr -dr com.apple.quarantine /Applications/MoonSage.app`).
 - **Linux**: `.deb` packages ship with `SHA256SUMS` and GitHub build provenance attestations.
 
 ### Verifying `SHA256SUMS` & Build Attestations

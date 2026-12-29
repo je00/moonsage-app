@@ -1,6 +1,7 @@
 use super::{CoreManager, PROFILE_SELECTIONS_PENDING_COMMIT, RunningMode};
 use crate::core::notify::NoticeStatus;
 use crate::core::service::StageRequest;
+use crate::moonsage::core_liveness;
 use crate::{
     config::{Config, IProfiles, runtime::IRuntime},
     constants::timing,
@@ -40,6 +41,7 @@ enum StageAttempt {
 #[derive(Debug, PartialEq, Eq)]
 enum ConfigApplication {
     ReloadFrom(String),
+    Probe(String),
     ReplaceCore,
     Fail(String),
 }
@@ -52,8 +54,6 @@ impl Drop for ConfigUpdateGuard<'_> {
     }
 }
 
-/// Avoids replacing a working core only when the service staged successfully or rejected the
-/// bundle itself; session-level failures may be repaired by replacement.
 fn plan_config_application(attempt: &StageAttempt) -> ConfigApplication {
     match attempt {
         StageAttempt::Answered(StageRuntimeOutcome::Staged { config_path }) => {
@@ -76,14 +76,7 @@ fn plan_config_application(attempt: &StageAttempt) -> ConfigApplication {
             );
             ConfigApplication::ReplaceCore
         }
-        StageAttempt::Unanswered(error) => {
-            logging!(
-                warn,
-                Type::Core,
-                "Failed to stage the service runtime, replacing the core instead: {error}"
-            );
-            ConfigApplication::ReplaceCore
-        }
+        StageAttempt::Unanswered(error) => ConfigApplication::Probe(error.clone()),
         StageAttempt::Unsupported => ConfigApplication::ReplaceCore,
     }
 }
@@ -118,7 +111,7 @@ where
     logging!(
         warn,
         Type::Core,
-        "Staging did not answer ({first}); asking once more before replacing the core"
+        "Staging did not answer ({first}); asking once more before checking the core"
     );
     tracing::Span::current().record("asks", 2);
     match tokio::time::timeout(confirm_within, ask()).await {
@@ -412,21 +405,18 @@ impl CoreManager {
                 );
                 return Err(anyhow!("{message}"));
             }
-            ConfigApplication::ReloadFrom(staged) => match self.reload_config(&staged).await {
-                Ok(()) => {
+            ConfigApplication::Probe(error) => core_liveness::staging_unanswered(error.into()).await?,
+            ConfigApplication::ReloadFrom(staged) => {
+                if core_liveness::reload(&staged).await? {
                     if let Err(error) = crate::core::service::confirm_runtime_reload().await {
                         logging!(warn, Type::Core, "Could not confirm the runtime reload: {error}");
                     }
+                    core_liveness::confirmed();
                     tracing::Span::current().record("outcome", "staged");
                     crate::core::service::request_runtime_provider_sync(timing::RUNTIME_PROVIDER_SYNC_DELAY);
                     return Ok(());
                 }
-                Err(err) => logging!(
-                    warn,
-                    Type::Core,
-                    "Failed to reload the staged service runtime, replacing the core instead: {err}"
-                ),
-            },
+            }
             ConfigApplication::ReplaceCore => {}
         }
 
@@ -641,7 +631,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_second_silence_still_replaces_the_core() {
+    async fn a_second_silence_checks_liveness_before_replacing() {
         let asks = Cell::new(0);
         let outcome = stage_with_confirmation(CONFIRM_WITHIN, || {
             asks.set(asks.get() + 1);
@@ -650,7 +640,7 @@ mod tests {
         .await;
 
         assert_eq!(asks.get(), 2, "asking a third time would just be a retry loop");
-        assert_eq!(plan_config_application(&outcome), ConfigApplication::ReplaceCore);
+        assert!(matches!(plan_config_application(&outcome), ConfigApplication::Probe(_)));
         assert!(
             matches!(&outcome, StageAttempt::Unanswered(detail)
                 if detail.contains("connection reset") && detail.contains("asked again")),
@@ -672,7 +662,7 @@ mod tests {
         })
         .await;
 
-        assert_eq!(plan_config_application(&outcome), ConfigApplication::ReplaceCore);
+        assert!(matches!(plan_config_application(&outcome), ConfigApplication::Probe(_)));
         assert_eq!(
             started.elapsed(),
             CONFIRM_WITHIN,

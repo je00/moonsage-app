@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "در حال بازیابی اتصال…"
+  },
   "serviceUpdate": {
     "required": "سرویس پس‌زمینه باید به‌روز شود",
     "available": "به‌روزرسانی اجزای پس‌زمینه موجود است. اتصال حدود ۱ ثانیه قطع می‌شود.",

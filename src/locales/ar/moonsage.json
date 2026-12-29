@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "جارٍ استعادة الاتصال…"
+  },
   "serviceUpdate": {
     "required": "يجب تحديث خدمة الخلفية",
     "available": "يتوفر تحديث لمكونات الخلفية. سينقطع الاتصال لمدة ثانية واحدة تقريبًا.",

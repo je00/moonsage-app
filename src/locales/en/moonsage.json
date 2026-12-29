@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "Restoring the connection…"
+  },
   "serviceUpdate": {
     "required": "Background service update required",
     "available": "Background component update available. Your connection will pause for about 1 second.",

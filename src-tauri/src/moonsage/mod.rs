@@ -5,6 +5,8 @@
 pub mod autocfg;
 pub mod bundle;
 pub mod controller_secret;
+pub(crate) mod core_heal;
+pub(crate) mod core_liveness;
 pub mod ctl;
 #[cfg(windows)]
 pub(crate) mod ctl_win;

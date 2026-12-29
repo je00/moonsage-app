@@ -140,7 +140,8 @@ const ProxyControlSwitches = ({
   const { uninstallServiceAndStartSidecar } = useServiceUninstaller()
   const { indicator: systemProxyIndicator, toggleSystemProxy } =
     useSystemProxyState()
-  const { runState, isTunModeAvailable, isLoading } = useSystemState()
+  const { runState, isTunModeAvailable, isLoading, isServiceRestoring } =
+    useSystemState()
   // Offer to uninstall only a service that is actually there and working.
   const isServiceInstallReady = runState.serviceUsable
 
@@ -151,6 +152,10 @@ const ProxyControlSwitches = ({
 
   // Enabling needs a running core; disabling only writes OS state and must stay available.
   const handleSystemProxyToggle = async (value: boolean) => {
+    if (value && isServiceRestoring) {
+      showNotice.info('moonsage.serviceRestore.restoring')
+      return false
+    }
     if (value && !isLoading && runState.mode === 'NotRunning') {
       showNotice.error('settings.feedback.errors.sysproxy.coreNotReady')
       return false
@@ -159,6 +164,10 @@ const ProxyControlSwitches = ({
   }
 
   const handleTunToggle = async (value: boolean) => {
+    if (value && isServiceRestoring) {
+      showNotice.info('moonsage.serviceRestore.restoring')
+      return false
+    }
     if (value && !isTunModeAvailable) {
       requestService({
         reason: 'tunNeedsService',
@@ -211,7 +220,7 @@ const ProxyControlSwitches = ({
           extraIcons={
             <>
               {tunLocked && <LockedChip />}
-              {!isTunModeAvailable && (
+              {!isTunModeAvailable && !isServiceRestoring && (
                 <TooltipIcon
                   title={t(
                     'settings.sections.proxyControl.tooltips.tunUnavailable',

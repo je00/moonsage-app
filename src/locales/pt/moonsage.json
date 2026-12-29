@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "Restaurando a conexão…"
+  },
   "serviceUpdate": {
     "required": "É necessário atualizar o serviço em segundo plano",
     "available": "Há uma atualização para os componentes em segundo plano. A conexão será interrompida por cerca de 1 segundo.",

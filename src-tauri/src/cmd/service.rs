@@ -4,6 +4,7 @@ use crate::{
     core::{
         CoreManager,
         manager::RunningMode,
+        runstate::{RUN_STATE, RunStateEnv, RunStateStore},
         service::{SERVICE_MANAGER, ServiceStatus, request_runtime_provider_sync},
     },
 };
@@ -22,16 +23,22 @@ async fn execute_service_operation_sync(status: ServiceStatus, error_code: &str)
     let manager = CoreManager::global();
     let result = {
         let _lifecycle = manager.lifecycle_lock.lock().await;
-        if matches!(
+        let stops_core = matches!(
             &status,
             ServiceStatus::ReinstallRequired | ServiceStatus::ForceReinstallRequired
-        ) {
-            manager
-                .controlled_stop_core_inner()
-                .await
-                .map_err(|error| proxy_aware_coded_error(&error, error_code))?;
-        }
-        SERVICE_MANAGER.handle_service_status(status).await
+        );
+        run_service_operation(
+            &RUN_STATE,
+            async {
+                if stops_core {
+                    manager.controlled_stop_core_inner().await?;
+                }
+                Ok(())
+            },
+            SERVICE_MANAGER.handle_service_status(status),
+            crate::moonsage::core_heal::stopped,
+        )
+        .await
     };
     #[cfg(windows)]
     return finish_service_installation(result, error_code, |reason| async move {
@@ -43,6 +50,33 @@ async fn execute_service_operation_sync(status: ServiceStatus, error_code: &str)
     result
         .map(|()| ServiceInstallOutcome::Installed)
         .map_err(|error| proxy_aware_coded_error(&error, error_code))
+}
+
+/// Must run under the lifecycle lock, so that a later user stop cancels the recovery it schedules.
+async fn run_service_operation<E: RunStateEnv>(
+    store: &RunStateStore<E>,
+    stop_core: impl Future<Output = anyhow::Result<()>>,
+    operation: impl Future<Output = anyhow::Result<()>>,
+    heal: impl FnOnce(),
+) -> anyhow::Result<()> {
+    let previous = *store.mode_arc();
+    let stopped = stop_core.await;
+    let may_heal = match previous {
+        RunningMode::NotRunning => false,
+        // Owner-loss recovery has already decided whether to restart after a failed Service stop.
+        RunningMode::Service => stopped.is_ok(),
+        RunningMode::Sidecar => true,
+    };
+    let result = match stopped {
+        Ok(()) => operation.await,
+        Err(error) => Err(error),
+    };
+    let state = store.state();
+    // Not `service_usable`: another operation in flight only delays the recovery.
+    if result.is_err() && may_heal && state.mode == RunningMode::NotRunning && state.service_ready() {
+        heal();
+    }
+    result
 }
 
 #[cfg(any(windows, test))]
@@ -158,11 +192,83 @@ pub fn sync_runtime_providers() {
 #[cfg(test)]
 #[allow(clippy::expect_used, reason = "tests assert by panicking")]
 mod tests {
-    use super::{ServiceInstallOutcome, finish_service_installation};
+    use super::{ServiceInstallOutcome, finish_service_installation, run_service_operation};
+    use crate::core::{
+        manager::RunningMode,
+        runstate::{FakeEnv, PendingAction, RunStateStore},
+    };
     use clash_verge_service_ipc::{
         CoreAvailability, CoreInspection, InstallationStatus, ProtocolInfo, management::InstallationVerificationError,
     };
     use std::cell::Cell;
+
+    #[tokio::test]
+    async fn failed_operation_heals_only_the_core_it_stopped() {
+        use RunningMode::{NotRunning, Service, Sidecar};
+        let ready = || FakeEnv::new().service_ready();
+        // (machine, mode before, stop succeeds, core is down after the stop, operation succeeds, heals)
+        for (name, env, before, stop_ok, down, operation_ok, heals) in [
+            ("cancelled", ready(), Service, true, true, false, true),
+            ("cancelled from sidecar", ready(), Sidecar, true, true, false, true),
+            ("succeeded", ready(), Service, true, true, true, false),
+            ("already stopped", ready(), NotRunning, true, true, false, false),
+            ("core kept running", ready(), Service, true, false, false, false),
+            (
+                "unreachable",
+                FakeEnv::new().service_unreachable(),
+                Service,
+                true,
+                true,
+                false,
+                false,
+            ),
+            (
+                "mismatch",
+                FakeEnv::new().service_version_mismatch(),
+                Service,
+                true,
+                true,
+                false,
+                false,
+            ),
+            ("not installed", FakeEnv::new(), Service, true, true, false, false),
+            ("sidecar exit unconfirmed", ready(), Sidecar, false, true, true, true),
+            ("stop refused", ready(), Service, false, false, true, false),
+            // Owner-loss recovery decides here: a displaced core belongs to someone else.
+            ("displaced", ready(), Service, false, true, true, false),
+        ] {
+            let store = RunStateStore::new(if operation_ok {
+                env
+            } else {
+                env.privileged_operations_fail("cancelled")
+            });
+            store.observe_current_health().await;
+            if before != NotRunning {
+                store.core_started(before);
+            }
+            let healed = Cell::new(false);
+            let result = run_service_operation(
+                &store,
+                async {
+                    if down {
+                        store.core_stopped();
+                    }
+                    anyhow::ensure!(stop_ok, "stop failed");
+                    Ok(())
+                },
+                async {
+                    store.request_action(PendingAction::ForceReinstall);
+                    store.perform(PendingAction::ForceReinstall).await
+                },
+                || healed.set(true),
+            )
+            .await;
+
+            assert_eq!(result.is_ok(), stop_ok && operation_ok, "{name}");
+            assert_eq!(healed.get(), heals, "{name}");
+            assert_eq!(store.env().privileged_actions().is_empty(), !stop_ok, "{name}");
+        }
+    }
 
     #[tokio::test]
     async fn rejected_installation_reports_sidecar_only_after_successful_continuation() {

@@ -80,6 +80,7 @@ pub struct RunStateStore<E: RunStateEnv> {
     service: Mutex<VersionedService>,
     mode: ArcSwap<RunningMode>,
     operation_running: AtomicBool,
+    pub(crate) start_failures: Mutex<crate::moonsage::core_heal::StartFailures>,
     operation_done: Notify,
 }
 
@@ -90,6 +91,7 @@ impl<E: RunStateEnv> RunStateStore<E> {
             service: Mutex::new(VersionedService::default()),
             mode: ArcSwap::new(Arc::new(RunningMode::NotRunning)),
             operation_running: AtomicBool::new(false),
+            start_failures: Mutex::default(),
             operation_done: Notify::new(),
         }
     }
@@ -369,6 +371,7 @@ impl<E: RunStateEnv> RunStateStore<E> {
     /// Runs an operation, recording uninstall success or re-probing after failure.
     pub async fn perform(&self, action: PendingAction) -> Result<()> {
         let outcome = self.env.run_privileged(action);
+        self.start_failures.lock().reset();
         match &outcome {
             Ok(()) if matches!(action, PendingAction::Uninstall) => self.observe(ServiceHealth::NotInstalled),
             Ok(()) => {}
@@ -390,6 +393,7 @@ impl<E: RunStateEnv> RunStateStore<E> {
     }
 
     pub fn core_started(&self, mode: RunningMode) {
+        self.start_failures.lock().reset();
         self.enter_mode(mode);
     }
 

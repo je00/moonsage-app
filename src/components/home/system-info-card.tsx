@@ -31,8 +31,13 @@ export const SystemInfoCard = () => {
   const { t } = useTranslation()
   const { verge, patchVerge } = useVerge()
   const navigate = useNavigate()
-  const { runningMode, isAdminMode, isSidecarMode, mutateSystemState } =
-    useSystemState()
+  const {
+    runningMode,
+    isAdminMode,
+    isSidecarMode,
+    isServiceRestoring,
+    mutateSystemState,
+  } = useSystemState()
   const { installServiceAndRestartCore } = useServiceInstaller()
 
   const { checkUpdate: triggerCheckUpdate, lastCheckUpdate } = useUpdate(true)
@@ -185,6 +190,7 @@ export const SystemInfoCard = () => {
   }
 
   const getModeText = () => {
+    if (isServiceRestoring) return t('moonsage.serviceRestore.restoring')
     if (runningMode === 'NotRunning') {
       return t('home.components.systemInfo.badges.notRunning')
     }

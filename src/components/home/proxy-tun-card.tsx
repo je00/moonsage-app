@@ -150,7 +150,7 @@ export const ProxyTunCard: FC = () => {
   )
 
   const { verge } = useVerge()
-  const { isTunModeAvailable } = useSystemState()
+  const { isTunModeAvailable, isServiceRestoring } = useSystemState()
   // Display the observed OS state, not the requested configuration.
   const { indicator: systemProxyIndicator } = useSystemProxyState()
 
@@ -180,11 +180,13 @@ export const ProxyTunCard: FC = () => {
       }
     } else {
       return {
-        text: !isTunModeAvailable
-          ? t('home.components.proxyTun.status.tunModeServiceRequired')
-          : enable_tun_mode
-            ? t('home.components.proxyTun.status.tunModeEnabled')
-            : t('home.components.proxyTun.status.tunModeDisabled'),
+        text: isServiceRestoring
+          ? t('moonsage.serviceRestore.restoring')
+          : !isTunModeAvailable
+            ? t('home.components.proxyTun.status.tunModeServiceRequired')
+            : enable_tun_mode
+              ? t('home.components.proxyTun.status.tunModeEnabled')
+              : t('home.components.proxyTun.status.tunModeDisabled'),
         tooltip: t('home.components.proxyTun.tooltips.tunMode'),
       }
     }
@@ -193,6 +195,7 @@ export const ProxyTunCard: FC = () => {
     systemProxyIndicator,
     enable_tun_mode,
     isTunModeAvailable,
+    isServiceRestoring,
     t,
     killswitch.text,
     killswitch.tooltip,

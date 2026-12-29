@@ -13,30 +13,39 @@ pub(super) async fn inspect(
     requirements: &[CoreRequirement],
     include_service_digest: bool,
 ) -> anyhow::Result<InstallationStatus> {
-    let core_busy = busy().await?;
-    report(requirements, include_service_digest, core_busy).await
+    let occupancy = occupancy().await?;
+    report(requirements, include_service_digest, occupancy).await
+}
+
+pub(super) struct Occupancy {
+    /// This service runs, restores or still reserves a core.
+    managed: bool,
+    /// Also true while someone else, such as an App Sidecar, reserves core execution.
+    busy: bool,
 }
 
 /// 内核忙不忙（在恢复、在跑、有人占着执行守卫）。调用方拿着生命周期锁问。
-pub(super) async fn busy() -> anyhow::Result<bool> {
+pub(super) async fn occupancy() -> anyhow::Result<Occupancy> {
     let recovering = match load_active_owner().await? {
         Some(owner) => load_owner_desired_state(&owner.owner_key).await?.core_should_be_running,
         None => false,
     };
-    Ok(recovering
-        || CORE_MANAGER.lock().await.status().await.core_pid.is_some()
-        || crate::execution::CoreExecutionGuard::is_held()?)
+    let managed = recovering || CORE_MANAGER.lock().await.occupies_execution().await;
+    Ok(Occupancy {
+        managed,
+        busy: managed || crate::execution::CoreExecutionGuard::is_held()?,
+    })
 }
 
 /// 算摘要、拼回答。MoonSage（92b 复看低 N5）：Linux 上服务端在锁外调它，摘要按文件缓存（`digest`）。
 pub(super) async fn report(
     requirements: &[CoreRequirement],
     include_service_digest: bool,
-    core_busy: bool,
+    occupancy: Occupancy,
 ) -> anyhow::Result<InstallationStatus> {
     anyhow::ensure!(requirements.len() <= 2, "at most two cores can be inspected");
     let running_core_matches = include_service_digest
-        && super::launch::running_core_matches(requirements, core_busy)
+        && super::launch::running_core_matches(requirements, occupancy.managed)
             .await
             .unwrap_or(false);
     let requirements = requirements.to_vec();
@@ -63,7 +72,7 @@ pub(super) async fn report(
             service_sha256,
             protocol: ProtocolInfo::current(),
             cores,
-            core_busy,
+            core_busy: occupancy.busy,
         })
     })
     .await?
@@ -190,5 +199,43 @@ pub(crate) mod file_digest {
             assert_eq!(cached(&f).unwrap(), crate::management::sha256_file(&f).unwrap());
             std::fs::remove_dir_all(&dir).unwrap();
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::inspect;
+    use crate::core::auth::AuthenticatedOwner;
+    use crate::core::desired::{clear_active_owner, persist_active_owner, persist_owner_core_started};
+    use crate::{ClashConfig, OwnerIdentity, execution::CoreExecutionGuard};
+    use serial_test::serial;
+
+    // The App keeps its own user-level core running while it installs the service.
+    #[tokio::test]
+    #[serial]
+    async fn sidecar_execution_does_not_fail_the_installed_service() -> anyhow::Result<()> {
+        let _sidecar = CoreExecutionGuard::acquire()?;
+        let status = inspect(&[], true).await?;
+        assert!(status.core_busy, "a Sidecar still occupies core execution");
+        assert!(status.running_core_matches, "the service manages no core to replace");
+        Ok(())
+    }
+
+    #[tokio::test]
+    #[serial]
+    async fn unrestored_service_core_does_not_match() -> anyhow::Result<()> {
+        let owner = AuthenticatedOwner {
+            key: "90020".into(),
+            identity: OwnerIdentity::Unix { uid: 90_020, gid: 20 },
+            app_data_root: std::env::temp_dir(),
+        };
+        persist_owner_core_started(&owner, &ClashConfig::default()).await?;
+        persist_active_owner(&owner).await?;
+        let status = inspect(&[], true).await;
+        clear_active_owner().await?;
+        let status = status?;
+        assert!(status.core_busy);
+        assert!(!status.running_core_matches);
+        Ok(())
     }
 }

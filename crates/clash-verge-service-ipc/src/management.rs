@@ -231,6 +231,18 @@ impl PreparedCores {
     }
 }
 
+#[cfg(any(feature = "client", test))]
+fn installation_verified(
+    status: &crate::InstallationStatus,
+    requirements: &[crate::CoreRequirement],
+    service_digest: Option<&str>,
+) -> bool {
+    status.satisfies(requirements)
+        && service_digest.is_none_or(|digest| {
+            digest == status.service_sha256 && status.running_service_matches && status.running_core_matches
+        })
+}
+
 /// Called by the installer before any privileged maintenance or argument parsing.
 #[cfg(feature = "client")]
 pub fn prepare_install_if_requested() -> Result<bool> {
@@ -289,12 +301,8 @@ pub fn prepare_install_if_requested() -> Result<bool> {
     } = PreparedCores::new(&cores, core_only)?;
     let service_digest = if core_only { None } else { Some(sha256_file(&service)?) };
     let runtime = tokio::runtime::Runtime::new()?;
-    let verified = |status: &crate::InstallationStatus| {
-        status.satisfies(&requirements)
-            && service_digest.as_ref().is_none_or(|digest| {
-                digest == &status.service_sha256 && status.running_service_matches && status.running_core_matches
-            })
-    };
+    let verified =
+        |status: &crate::InstallationStatus| installation_verified(status, &requirements, service_digest.as_deref());
     if ensure
         && runtime
             .block_on(crate::client::inspect_installation_with_digest(
@@ -503,6 +511,70 @@ pub fn windows_delayed_start(service: &platform_lib::service::Service) -> platfo
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verification_rejects_every_installation_mismatch() {
+        use crate::{CoreAvailability, CoreInspection, CoreRequirement, InstallationStatus, ProtocolInfo};
+        let requirements = [CoreRequirement {
+            name: "verge-mihomo".into(),
+            sha256: Some("a".repeat(64)),
+        }];
+        let core = |availability| {
+            vec![CoreInspection {
+                name: "verge-mihomo".into(),
+                availability,
+            }]
+        };
+        let installed = InstallationStatus {
+            service_sha256: "service".into(),
+            running_service_matches: true,
+            running_core_matches: true,
+            protocol: ProtocolInfo::current(),
+            cores: core(CoreAvailability::Ready),
+            core_busy: true,
+        };
+        let verified = |status: &InstallationStatus| installation_verified(status, &requirements, Some("service"));
+        assert!(verified(&installed));
+        for (reason, status) in [
+            (
+                "service binary digest",
+                InstallationStatus {
+                    service_sha256: "other".into(),
+                    ..installed.clone()
+                },
+            ),
+            (
+                "service still running another binary",
+                InstallationStatus {
+                    running_service_matches: false,
+                    ..installed.clone()
+                },
+            ),
+            (
+                "service-managed core",
+                InstallationStatus {
+                    running_core_matches: false,
+                    ..installed.clone()
+                },
+            ),
+            (
+                "core digest",
+                InstallationStatus {
+                    cores: core(CoreAvailability::DigestMismatch),
+                    ..installed.clone()
+                },
+            ),
+            (
+                "missing core",
+                InstallationStatus {
+                    cores: core(CoreAvailability::Missing),
+                    ..installed.clone()
+                },
+            ),
+        ] {
+            assert!(!verified(&status), "{reason}");
+        }
+    }
 
     // MoonSage（Z8g 独立审查中 1）：root 那一句在塞了 BASH_FUNC_cd%%、PATH 的环境里跑，安装程序照样在 / 下起、
     // 只看得到定死的 PATH 和 GID，参数原样（带空格、引号）

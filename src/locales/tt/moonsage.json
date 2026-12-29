@@ -2,6 +2,9 @@
   "nav": {
     "intranet": "Intranet"
   },
+  "serviceRestore": {
+    "restoring": "Тоташу торгызыла…"
+  },
   "serviceUpdate": {
     "required": "Фон хезмәтен яңартырга кирәк",
     "available": "Фон компонентларын яңартып була. Тоташу якынча 1 секундка өзеләчәк.",

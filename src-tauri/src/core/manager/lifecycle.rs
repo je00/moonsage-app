@@ -53,6 +53,22 @@ const fn startup_decision(status: &ServiceStatus, service_required: bool) -> Sta
     }
 }
 
+async fn startup_after_probe<E: crate::core::runstate::RunStateEnv>(
+    store: &crate::core::runstate::RunStateStore<E>,
+    exiting: bool,
+    service_required: bool,
+) -> StartupDecision {
+    crate::moonsage::core_heal::reprobe(store, exiting).await;
+    let status = ServiceStatus::from_run_state(&store.settled().await);
+    if service_required && matches!(status, ServiceStatus::NotInstalled) {
+        if store.require_install_for_session().is_err() {
+            return StartupDecision::Wait;
+        }
+        return startup_decision(&ServiceStatus::from_run_state(&store.settled().await), service_required);
+    }
+    startup_decision(&status, service_required)
+}
+
 const fn can_allow_sidecar_for_session(running_mode: &RunningMode, service_status: &ServiceStatus) -> bool {
     matches!(
         (running_mode, service_status),
@@ -191,6 +207,7 @@ where
 
 #[cfg(any(target_os = "windows", test))]
 async fn run_service_start_with_sidecar_fallback<Start, StartFuture, Check, CheckFuture, Fallback, FallbackFuture>(
+    can_fallback: impl FnOnce(Option<u16>) -> bool,
     start_service: Start,
     confirm_idle: Check,
     start_sidecar: Fallback,
@@ -208,10 +225,7 @@ where
         return Ok(());
     };
     let refusal = error.downcast_ref::<crate::core::service::ServiceStartRefusal>();
-    let location_refused = refusal.is_some_and(|refusal| {
-        refusal.code == clash_verge_service_ipc::ServiceErrorCode::InvalidInstallLocation as u16
-    });
-    if refusal.is_some() && !location_refused {
+    if !can_fallback(refusal.map(|r| r.code)) {
         return Err(error);
     }
     // A lost start response can hide a running core; the shared check must resolve occupancy.
@@ -366,7 +380,14 @@ impl CoreManager {
     }
 
     pub(crate) async fn start_core_during_config_update(&self) -> Result<()> {
+        self.start_core_if(|| true).await
+    }
+
+    pub(crate) async fn start_core_if(&self, wanted: impl FnOnce() -> bool) -> Result<()> {
         let _life = self.lifecycle_lock.lock().await;
+        if !wanted() {
+            return Ok(());
+        }
         run_core_start_transition(
             || self.start_core_inner(),
             || {
@@ -640,6 +661,7 @@ impl CoreManager {
         tracing::Span::current().record("decision", tracing::field::debug(&startup));
         if matches!(startup, StartupDecision::Wait) {
             self.rollback_failed_start().await;
+            crate::moonsage::core_heal::unavailable();
             if matches!(
                 crate::core::runstate::RUN_STATE.state().health,
                 crate::core::runstate::ServiceHealth::VersionMismatch
@@ -668,7 +690,10 @@ impl CoreManager {
             StartupDecision::Service => {
                 #[cfg(target_os = "windows")]
                 {
+                    let needs_service = Config::verge().await.latest_arc().enable_tun_mode.unwrap_or(false)
+                        && !is_current_app_handle_admin(Handle::app_handle());
                     run_service_start_with_sidecar_fallback(
+                        |code| self.run_state.start_failures.lock().allow_fallback(code, needs_service),
                         || self.start_core_by_service(),
                         || async {
                             clash_verge_service_ipc::execution::check_sidecar_available()
@@ -691,8 +716,12 @@ impl CoreManager {
         };
 
         // A failed start must not leave a locally reported running mode.
-        if result.is_err() {
+        if let Err(error) = &result {
+            let attached = matches!(*self.get_running_mode(), RunningMode::Service);
             self.rollback_failed_start().await;
+            if attached {
+                crate::moonsage::core_heal::start_failed(error);
+            }
             #[cfg(target_os = "macos")]
             crate::utils::resolve::dns::sync_public_dns().await;
             return result;
@@ -755,7 +784,9 @@ impl CoreManager {
 
     #[tracing::instrument(skip_all, level = "info", fields(mode = ?*self.get_running_mode()))]
     pub async fn stop_core(&self) -> Result<()> {
+        crate::moonsage::core_heal::cancel();
         let _life = self.lifecycle_lock.lock().await;
+        crate::moonsage::core_heal::cancel();
         self.controlled_stop_core_inner().await
     }
 
@@ -809,6 +840,7 @@ impl CoreManager {
         defer! {
             self.finish_config_update();
         }
+        self.run_state.start_failures.lock().reset();
         self.restart_core_during_config_update().await
     }
 
@@ -849,16 +881,12 @@ impl CoreManager {
 
     async fn prepare_startup(&self) -> StartupDecision {
         #[cfg(target_os = "windows")]
-        self.wait_for_service_if_needed().await;
+        if self.run_state.start_failures.lock().refusal.is_none() {
+            self.wait_for_service_if_needed().await;
+        }
 
         let service_required = Config::verge().await.latest_arc().enable_tun_mode.unwrap_or(false);
-        if service_required
-            && matches!(SERVICE_MANAGER.current().await, ServiceStatus::NotInstalled)
-            && SERVICE_MANAGER.require_install_for_session().is_err()
-        {
-            return StartupDecision::Wait;
-        }
-        startup_decision(&SERVICE_MANAGER.current().await, service_required)
+        startup_after_probe(self.run_state, Handle::global().is_exiting(), service_required).await
     }
 
     #[cfg(target_os = "windows")]
@@ -1602,6 +1630,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn an_available_service_releases_startup_after_a_cached_outage() {
+        use crate::core::runstate::{FakeEnv, RunStateStore, ServiceHealth};
+        let store = RunStateStore::new(FakeEnv::new().service_ready());
+        store.observe(ServiceHealth::Unavailable("no response".into()));
+        let decide = || startup_decision(&ServiceStatus::from_run_state(&store.state()), true);
+        assert_eq!(decide(), StartupDecision::Wait);
+        assert_eq!(
+            super::startup_after_probe(&store, false, true).await,
+            StartupDecision::Service
+        );
+        store.start_failures.lock().record(1003, "unapproved");
+        store.observe(ServiceHealth::Unavailable("Sidecar fallback was not safe".into()));
+        assert_eq!(
+            super::startup_after_probe(&store, false, true).await,
+            StartupDecision::Wait
+        );
+        assert_eq!(store.env().probe_count(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_start_is_rechecked_under_the_lifecycle_lock() -> anyhow::Result<()> {
+        let manager = super::CoreManager::isolated();
+        let lock = manager.lifecycle_lock.lock().await;
+        let wanted = AtomicBool::new(true);
+        let start = manager.start_core_if(|| wanted.load(Ordering::SeqCst));
+        tokio::pin!(start);
+        tokio::select! {
+            biased;
+            _ = &mut start => anyhow::bail!("start did not wait for the lifecycle lock"),
+            () = tokio::task::yield_now() => {}
+        }
+        wanted.store(false, Ordering::SeqCst);
+        drop(lock);
+        start.await?;
+        assert_eq!(*manager.get_running_mode(), RunningMode::NotRunning);
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn blocked_windows_fallback_records_failure_without_starting_sidecar() {
         use crate::core::runstate::{FakeEnv, RunStateStore, ServiceHealth};
 
@@ -1610,6 +1677,7 @@ mod tests {
             store.observe(ServiceHealth::Ready);
             let started = AtomicBool::new(false);
             let result = super::run_service_start_with_sidecar_fallback(
+                |code| store.start_failures.lock().allow_fallback(code, false),
                 || async {
                     Err(crate::core::service::ServiceStartRefusal {
                         code: clash_verge_service_ipc::ServiceErrorCode::InvalidInstallLocation as u16,

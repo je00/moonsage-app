@@ -60,7 +60,7 @@ if [ "$crate" = 1 ]; then
     echo "== 跳过两项依赖普通用户权限的测试（未包含私有开发说明 MOONSAGE.md）"
   fi
   step "Linux 特权服务 cargo test 正式通道" crates/clash-verge-service-ipc \
-    cargo test --lib --features client,standalone,test,response --target "$T" -- \
+    cargo test --lib --bins --features client,standalone,test,response --target "$T" -- \
     --skip core::legacy_cleanup::tests::cleanup_does_not_remove_current_user_files_or_follow_symlinks \
     --skip management::tests::preparation_attests_staged_bytes_before_elevation
 fi
